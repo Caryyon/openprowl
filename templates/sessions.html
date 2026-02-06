@@ -1,203 +1,161 @@
 {{define "dashboard_content"}}
 <div id="dashboard" class="h-full flex flex-col" hx-get="/partials/sessions" hx-trigger="every 5s" hx-swap="outerHTML">
     <!-- Stats Bar -->
-    <div class="flex-none bg-panel border-b border-border px-4 py-2">
-        <div class="flex items-center gap-6 text-sm">
-            <div class="flex items-center gap-2">
-                <span class="text-xl font-bold text-claw-cyan font-mono">{{.TotalCount}}</span>
-                <span class="text-xs text-gray-500 uppercase tracking-wider">Sessions</span>
+    <div class="flex-none border-b border-border/50 px-6 py-4">
+        <div class="flex items-center gap-8">
+            <div class="flex items-baseline gap-2">
+                <span class="text-3xl font-bold text-white">{{.TotalCount}}</span>
+                <span class="text-xs text-gray-600 uppercase tracking-widest">sessions</span>
             </div>
-            <div class="w-px h-5 bg-border"></div>
-            <div class="flex items-center gap-2">
-                <span class="w-1.5 h-1.5 bg-claw-green animate-pulse"></span>
-                <span class="text-lg font-bold text-claw-green font-mono">{{.ActiveCount}}</span>
-                <span class="text-xs text-gray-500 uppercase tracking-wider">Active</span>
-            </div>
-            <div class="flex items-center gap-2">
-                <span class="text-lg font-bold text-claw-purple font-mono">{{.SubCount}}</span>
-                <span class="text-xs text-gray-500 uppercase tracking-wider">Sub-agents</span>
-            </div>
-            <div class="flex items-center gap-2">
-                <span class="text-lg font-bold text-claw-orange font-mono">{{.CronCount}}</span>
-                <span class="text-xs text-gray-500 uppercase tracking-wider">Cron</span>
-            </div>
-            <div class="flex-1"></div>
-            <div class="flex items-center gap-4">
+            
+            <div class="flex items-center gap-6 text-sm">
                 <div class="flex items-center gap-2">
-                    <span class="text-xs text-claw-green uppercase tracking-wider">Today</span>
-                    <span class="text-lg font-mono font-bold text-claw-green">{{formatCost .TodayCost}}</span>
+                    <span class="w-2 h-2 rounded-full bg-claw-green animate-pulse-glow"></span>
+                    <span class="text-claw-green font-bold">{{.ActiveCount}}</span>
+                    <span class="text-gray-600 text-xs">active</span>
                 </div>
-                <div class="w-px h-5 bg-border"></div>
                 <div class="flex items-center gap-2">
-                    <span class="text-xs text-gray-600 uppercase tracking-wider">Total</span>
-                    <span class="text-lg font-mono font-bold text-white">{{formatCost .TotalCost}}</span>
+                    <span class="w-2 h-2 rounded-full bg-claw-purple"></span>
+                    <span class="text-claw-purple font-bold">{{.SubCount}}</span>
+                    <span class="text-gray-600 text-xs">sub</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-claw-orange"></span>
+                    <span class="text-claw-orange font-bold">{{.CronCount}}</span>
+                    <span class="text-gray-600 text-xs">cron</span>
+                </div>
+            </div>
+            
+            <div class="flex-1"></div>
+            
+            <div class="flex items-baseline gap-6">
+                <div class="text-right">
+                    <div class="text-xs text-gray-600 uppercase tracking-widest mb-1">Today</div>
+                    <div class="text-xl font-bold text-claw-green glow-green">{{formatCost .TodayCost}}</div>
+                </div>
+                <div class="text-right">
+                    <div class="text-xs text-gray-600 uppercase tracking-widest mb-1">Total</div>
+                    <div class="text-xl font-bold text-white">{{formatCost .TotalCost}}</div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Dashboard Grid -->
-    <div class="flex-1 overflow-hidden grid grid-cols-12 divide-x divide-border">
+    <!-- Main Grid -->
+    <div class="flex-1 overflow-hidden grid grid-cols-12 gap-px bg-border/30">
         
-        <!-- Main Sessions (Left - 8 cols) -->
-        <div class="col-span-8 flex flex-col divide-y divide-border overflow-hidden">
+        <!-- Left Panel - Main Sessions -->
+        <div class="col-span-8 bg-void flex flex-col overflow-hidden">
             
-            <!-- Active Sessions -->
-            <div class="flex-none bg-claw-green/5 border-l-2 border-l-claw-green">
-                <div class="bg-panel/50 border-b border-border px-4 py-2 flex items-center gap-2">
-                    <span class="w-1.5 h-1.5 bg-claw-green animate-pulse"></span>
-                    <h2 class="text-xs font-bold uppercase tracking-widest text-claw-green">Active</h2>
-                    <span class="text-xs text-claw-green/50 font-mono">{{len .ActiveSessions}}</span>
+            <!-- Active -->
+            {{if .ActiveSessions}}
+            <div class="flex-none border-l-2 border-claw-green border-glow-green">
+                <div class="px-6 py-3 flex items-center gap-3">
+                    <span class="w-1.5 h-1.5 rounded-full bg-claw-green animate-pulse-glow"></span>
+                    <span class="text-xs font-bold uppercase tracking-widest text-claw-green">Active</span>
                 </div>
-                <!-- Column Headers -->
-                <div class="flex items-center px-4 py-1 border-b border-border/50 text-[10px] text-gray-600 uppercase tracking-wider">
-                    <div class="w-14 flex-none">Type</div>
-                    <div class="flex-1">Session</div>
-                    <div class="w-28 flex-none text-right">Model</div>
-                    <div class="w-12 flex-none text-right">Msgs</div>
-                    <div class="w-20 flex-none text-right">Today</div>
-                    <div class="w-20 flex-none text-right">Total</div>
+                <div class="px-6 pb-2 flex items-center gap-4 text-[10px] text-gray-600 uppercase tracking-wider">
+                    <span class="w-20">Session</span>
+                    <span class="flex-1"></span>
+                    <span class="w-24 text-right">Model</span>
+                    <span class="w-12 text-right">Msgs</span>
+                    <span class="w-20 text-right">Today</span>
+                    <span class="w-20 text-right">Total</span>
                 </div>
-                {{if .ActiveSessions}}
-                <div class="divide-y divide-border/50 max-h-40 overflow-y-auto scrollbar-thin">
-                    {{range .ActiveSessions}}
-                    <a href="/session/{{.SessionID}}" class="flex items-center px-4 py-2 hover:bg-claw-green/10 transition-colors group">
-                        <div class="w-14 flex-none">
-                            <span class="px-1.5 py-0.5 text-[10px] font-bold bg-claw-cyan/20 text-claw-cyan">{{.TypeBadge}}</span>
-                        </div>
-                        <div class="flex-1 min-w-0">
-                            <div class="font-medium text-sm text-gray-200 group-hover:text-white truncate">{{.Name}}</div>
-                            <div class="text-[10px] text-gray-600 font-mono truncate">{{.SessionID}}</div>
-                        </div>
-                        <div class="w-28 flex-none text-[10px] text-gray-500 font-mono text-right truncate">{{if .Model}}{{.Model}}{{end}}</div>
-                        <div class="w-12 flex-none text-right text-xs text-gray-400 font-mono">{{.MessageCount}}</div>
-                        <div class="w-20 flex-none text-right text-xs text-claw-green font-mono">{{formatCost .TodayCost}}</div>
-                        <div class="w-20 flex-none text-right text-xs text-gray-400 font-mono">{{formatCost .TotalCost}}</div>
-                    </a>
-                    {{end}}
-                </div>
-                {{else}}
-                <div class="px-4 py-4 text-xs text-gray-600">No active sessions</div>
+                {{range .ActiveSessions}}
+                <a href="/session/{{.SessionID}}" class="flex items-center px-6 py-2 row-hover group">
+                    <span class="w-20 text-sm text-white font-medium truncate">{{.Name}}</span>
+                    <span class="flex-1 text-[10px] text-gray-700 font-mono truncate px-2">{{.SessionID}}</span>
+                    <span class="w-24 text-[10px] text-gray-500 text-right truncate">{{.Model}}</span>
+                    <span class="w-12 text-xs text-gray-400 text-right">{{.MessageCount}}</span>
+                    <span class="w-20 text-sm text-claw-green text-right font-medium">{{formatCost .TodayCost}}</span>
+                    <span class="w-20 text-sm text-gray-400 text-right">{{formatCost .TotalCost}}</span>
+                </a>
                 {{end}}
             </div>
+            {{end}}
 
-            <!-- Idle Sessions -->
-            <div class="flex-1 flex flex-col min-h-0 overflow-hidden">
-                <div class="flex-none bg-panel/50 border-b border-border px-4 py-2 flex items-center gap-2">
-                    <span class="w-1.5 h-1.5 bg-gray-600"></span>
-                    <h2 class="text-xs font-bold uppercase tracking-widest text-gray-500">Idle</h2>
-                    <span class="text-xs text-gray-600 font-mono">{{len .IdleSessions}}</span>
+            <!-- Idle -->
+            <div class="flex-1 flex flex-col min-h-0 overflow-hidden border-l-2 border-gray-800">
+                <div class="flex-none px-6 py-3 flex items-center gap-3">
+                    <span class="w-1.5 h-1.5 rounded-full bg-gray-700"></span>
+                    <span class="text-xs font-bold uppercase tracking-widest text-gray-600">Idle</span>
+                    <span class="text-xs text-gray-700">{{len .IdleSessions}}</span>
                 </div>
-                <!-- Column Headers -->
-                <div class="flex-none flex items-center px-4 py-1 border-b border-border/50 text-[10px] text-gray-600 uppercase tracking-wider">
-                    <div class="w-14 flex-none">Type</div>
-                    <div class="flex-1">Session</div>
-                    <div class="w-12 flex-none text-right">Msgs</div>
-                    <div class="w-20 flex-none text-right">Cost</div>
-                    <div class="w-24 flex-none text-right">Last Active</div>
+                <div class="px-6 pb-2 flex items-center gap-4 text-[10px] text-gray-700 uppercase tracking-wider">
+                    <span class="w-24">Session</span>
+                    <span class="flex-1"></span>
+                    <span class="w-12 text-right">Msgs</span>
+                    <span class="w-20 text-right">Cost</span>
+                    <span class="w-24 text-right">Last</span>
                 </div>
                 <div class="flex-1 overflow-y-auto scrollbar-thin">
-                    {{if .IdleSessions}}
-                    <div class="divide-y divide-border/30">
-                        {{range .IdleSessions}}
-                        <a href="/session/{{.SessionID}}" class="flex items-center px-4 py-1.5 hover:bg-surface transition-colors group">
-                            <div class="w-14 flex-none">
-                                <span class="px-1.5 py-0.5 text-[10px] font-bold bg-gray-800 text-gray-500">{{.TypeBadge}}</span>
-                            </div>
-                            <div class="flex-1 min-w-0">
-                                <div class="font-medium text-sm text-gray-400 group-hover:text-gray-200 truncate">{{.Name}}</div>
-                                <div class="text-[10px] text-gray-700 font-mono truncate">{{.SessionID}}</div>
-                            </div>
-                            <div class="w-12 flex-none text-right text-xs text-gray-500 font-mono">{{.MessageCount}}</div>
-                            <div class="w-20 flex-none text-right text-xs text-gray-600 font-mono">{{formatCost .TotalCost}}</div>
-                            <div class="w-24 flex-none text-right text-[10px] text-gray-600 font-mono">{{.UpdatedTime.Format "Jan 2 15:04"}}</div>
-                        </a>
-                        {{end}}
-                    </div>
-                    {{else}}
-                    <div class="px-4 py-4 text-xs text-gray-600">No idle sessions</div>
+                    {{range .IdleSessions}}
+                    <a href="/session/{{.SessionID}}" class="flex items-center px-6 py-1.5 row-hover group">
+                        <span class="w-24 text-sm text-gray-500 group-hover:text-gray-300 truncate">{{.Name}}</span>
+                        <span class="flex-1 text-[10px] text-gray-800 font-mono truncate px-2">{{.SessionID}}</span>
+                        <span class="w-12 text-xs text-gray-600 text-right">{{.MessageCount}}</span>
+                        <span class="w-20 text-sm text-gray-600 text-right">{{formatCost .TotalCost}}</span>
+                        <span class="w-24 text-[10px] text-gray-700 text-right">{{.UpdatedTime.Format "Jan 2 15:04"}}</span>
+                    </a>
                     {{end}}
                 </div>
             </div>
         </div>
 
-        <!-- Sidebar (Right - 4 cols) -->
-        <div class="col-span-4 flex flex-col divide-y divide-border overflow-hidden">
+        <!-- Right Panel - Sub-agents & Cron -->
+        <div class="col-span-4 bg-void flex flex-col overflow-hidden">
             
             <!-- Sub-agents -->
-            <div class="flex-1 flex flex-col min-h-0 overflow-hidden bg-claw-purple/5 border-l-2 border-l-claw-purple">
-                <div class="flex-none bg-panel/50 border-b border-border px-4 py-2 flex items-center gap-2">
-                    <span class="text-claw-purple text-xs">⚡</span>
-                    <h2 class="text-xs font-bold uppercase tracking-widest text-claw-purple">Sub-agents</h2>
-                    <span class="text-xs text-claw-purple/50 font-mono">{{len .SubAgents}}</span>
-                </div>
-                <!-- Column Headers -->
-                <div class="flex-none flex items-center justify-between px-4 py-1 border-b border-border/50 text-[10px] text-gray-600 uppercase tracking-wider">
-                    <span>Label</span>
-                    <span>Msgs</span>
-                    <span>Cost</span>
+            <div class="flex-1 flex flex-col min-h-0 overflow-hidden border-l-2 border-claw-purple border-glow-purple">
+                <div class="flex-none px-5 py-3 flex items-center gap-3">
+                    <span class="text-claw-purple">⚡</span>
+                    <span class="text-xs font-bold uppercase tracking-widest text-claw-purple">Sub-agents</span>
+                    <span class="text-xs text-claw-purple/50">{{len .SubAgents}}</span>
                 </div>
                 <div class="flex-1 overflow-y-auto scrollbar-thin">
                     {{if .SubAgents}}
-                    <div class="divide-y divide-border/30">
-                        {{range .SubAgents}}
-                        <a href="/session/{{.SessionID}}" class="block px-4 py-2 hover:bg-claw-purple/10 transition-colors group">
-                            <div class="flex items-center justify-between">
-                                <span class="font-medium text-sm text-gray-300 group-hover:text-white truncate">{{.Name}}</span>
-                                {{if .IsActive}}
-                                <span class="w-1.5 h-1.5 bg-claw-green animate-pulse flex-none ml-2"></span>
-                                {{else}}
-                                <span class="w-1.5 h-1.5 bg-gray-600 flex-none ml-2"></span>
-                                {{end}}
-                            </div>
-                            <div class="flex items-center justify-between mt-1 text-[10px] text-gray-500">
-                                <span>{{.MessageCount}} msg</span>
-                                <span class="font-mono">{{formatCost .TotalCost}}</span>
-                            </div>
-                        </a>
-                        {{end}}
-                    </div>
+                    {{range .SubAgents}}
+                    <a href="/session/{{.SessionID}}" class="block px-5 py-2 row-hover group">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-gray-400 group-hover:text-white truncate">{{.Name}}</span>
+                            {{if .IsActive}}<span class="w-1.5 h-1.5 rounded-full bg-claw-green animate-pulse-glow"></span>{{end}}
+                        </div>
+                        <div class="flex items-center justify-between mt-1 text-[10px] text-gray-700">
+                            <span>{{.MessageCount}} msgs</span>
+                            <span class="text-gray-500">{{formatCost .TotalCost}}</span>
+                        </div>
+                    </a>
+                    {{end}}
                     {{else}}
-                    <div class="px-4 py-6 text-xs text-gray-600 text-center">No sub-agents</div>
+                    <div class="px-5 py-8 text-xs text-gray-800 text-center">No sub-agents</div>
                     {{end}}
                 </div>
             </div>
 
             <!-- Cron Jobs -->
-            <div class="flex-1 flex flex-col min-h-0 overflow-hidden bg-claw-orange/5 border-l-2 border-l-claw-orange">
-                <div class="flex-none bg-panel/50 border-b border-border px-4 py-2 flex items-center gap-2">
-                    <span class="text-claw-orange text-xs">⏱</span>
-                    <h2 class="text-xs font-bold uppercase tracking-widest text-claw-orange">Cron Jobs</h2>
-                    <span class="text-xs text-claw-orange/50 font-mono">{{len .CronJobs}}</span>
-                </div>
-                <!-- Column Headers -->
-                <div class="flex-none flex items-center justify-between px-4 py-1 border-b border-border/50 text-[10px] text-gray-600 uppercase tracking-wider">
-                    <span>Job Name</span>
-                    <span>Msgs</span>
-                    <span>Cost</span>
+            <div class="flex-1 flex flex-col min-h-0 overflow-hidden border-l-2 border-claw-orange border-glow-orange">
+                <div class="flex-none px-5 py-3 flex items-center gap-3">
+                    <span class="text-claw-orange">⏱</span>
+                    <span class="text-xs font-bold uppercase tracking-widest text-claw-orange">Cron</span>
+                    <span class="text-xs text-claw-orange/50">{{len .CronJobs}}</span>
                 </div>
                 <div class="flex-1 overflow-y-auto scrollbar-thin">
                     {{if .CronJobs}}
-                    <div class="divide-y divide-border/30">
-                        {{range .CronJobs}}
-                        <a href="/session/{{.SessionID}}" class="block px-4 py-2 hover:bg-claw-orange/10 transition-colors group">
-                            <div class="flex items-center justify-between">
-                                <span class="font-medium text-sm text-gray-300 group-hover:text-white truncate">{{.Name}}</span>
-                                {{if .IsActive}}
-                                <span class="w-1.5 h-1.5 bg-claw-green animate-pulse flex-none ml-2"></span>
-                                {{else}}
-                                <span class="w-1.5 h-1.5 bg-gray-600 flex-none ml-2"></span>
-                                {{end}}
-                            </div>
-                            <div class="flex items-center justify-between mt-1 text-[10px] text-gray-500">
-                                <span>{{.MessageCount}} msg</span>
-                                <span class="font-mono">{{formatCost .TotalCost}}</span>
-                            </div>
-                        </a>
-                        {{end}}
-                    </div>
+                    {{range .CronJobs}}
+                    <a href="/session/{{.SessionID}}" class="block px-5 py-2 row-hover group">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-gray-400 group-hover:text-white truncate">{{.Name}}</span>
+                            {{if .IsActive}}<span class="w-1.5 h-1.5 rounded-full bg-claw-green animate-pulse-glow"></span>{{end}}
+                        </div>
+                        <div class="flex items-center justify-between mt-1 text-[10px] text-gray-700">
+                            <span>{{.MessageCount}} msgs</span>
+                            <span class="text-gray-500">{{formatCost .TotalCost}}</span>
+                        </div>
+                    </a>
+                    {{end}}
                     {{else}}
-                    <div class="px-4 py-6 text-xs text-gray-600 text-center">No cron jobs</div>
+                    <div class="px-5 py-8 text-xs text-gray-800 text-center">No cron jobs</div>
                     {{end}}
                 </div>
             </div>

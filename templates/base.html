@@ -13,45 +13,76 @@
             theme: {
                 extend: {
                     colors: {
-                        void: '#0a0a0a',
-                        panel: '#141414',
-                        surface: '#1a1a1a',
-                        border: '#262626',
+                        void: '#050505',
+                        panel: '#0a0a0a',
+                        surface: '#111',
+                        border: '#1a1a1a',
                         claw: {
-                            cyan: '#4ecdc4',
+                            cyan: '#00d4aa',
                             purple: '#a855f7',
-                            orange: '#f97316',
-                            green: '#22c55e',
-                            red: '#ef4444',
+                            orange: '#ff6b35',
+                            green: '#00ff88',
+                            red: '#ff3366',
                         }
+                    },
+                    fontFamily: {
+                        mono: ['JetBrains Mono', 'SF Mono', 'Monaco', 'monospace'],
                     }
                 }
             }
         }
     </script>
     <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap');
         html, body { height: 100%; overflow: hidden; }
-        body { background: #0a0a0a; }
-        .scrollbar-thin::-webkit-scrollbar { width: 6px; }
-        .scrollbar-thin::-webkit-scrollbar-track { background: #141414; }
-        .scrollbar-thin::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
-        .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #444; }
+        body { background: #050505; }
+        
+        /* Glow effects */
+        .glow-cyan { text-shadow: 0 0 20px rgba(0, 212, 170, 0.5); }
+        .glow-green { text-shadow: 0 0 20px rgba(0, 255, 136, 0.5); }
+        .glow-purple { text-shadow: 0 0 20px rgba(168, 85, 247, 0.5); }
+        .glow-orange { text-shadow: 0 0 20px rgba(255, 107, 53, 0.5); }
+        
+        .border-glow-cyan { box-shadow: inset 2px 0 8px -4px rgba(0, 212, 170, 0.4); }
+        .border-glow-green { box-shadow: inset 2px 0 8px -4px rgba(0, 255, 136, 0.4); }
+        .border-glow-purple { box-shadow: inset 2px 0 8px -4px rgba(168, 85, 247, 0.4); }
+        .border-glow-orange { box-shadow: inset 2px 0 8px -4px rgba(255, 107, 53, 0.4); }
+        
+        /* Scrollbar */
+        .scrollbar-thin::-webkit-scrollbar { width: 4px; }
+        .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+        .scrollbar-thin::-webkit-scrollbar-thumb { background: #222; border-radius: 2px; }
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #333; }
+        
+        /* Pulse animation */
+        @keyframes pulse-glow {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+        
+        /* Row hover */
+        .row-hover { transition: all 0.15s ease; }
+        .row-hover:hover { background: rgba(255,255,255,0.02); }
     </style>
 </head>
-<body class="bg-void text-gray-100 h-screen flex flex-col">
+<body class="bg-void text-gray-300 h-screen flex flex-col font-mono">
     <!-- Top Bar -->
-    <header class="flex-none border-b border-border bg-panel px-4 py-2 flex items-center justify-between">
-        <div class="flex items-center gap-3">
-            <span class="text-xl">🐾</span>
-            <h1 class="text-lg font-bold tracking-wider text-claw-cyan">OPENPROWL</h1>
+    <header class="flex-none border-b border-border/50 bg-panel/80 backdrop-blur px-6 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-4">
+            <div class="text-2xl">🐾</div>
+            <div>
+                <h1 class="text-lg font-bold tracking-widest text-claw-cyan glow-cyan">OPENPROWL</h1>
+                <div class="text-[10px] text-gray-600 tracking-wider">AGENT MONITOR</div>
+            </div>
         </div>
-        <div class="flex items-center gap-4 text-sm">
-            <span class="text-gray-500">OpenClaw Agent Monitor</span>
-            <span class="text-[10px] text-gray-600 uppercase tracking-wider">Auto-refresh 5s</span>
+        <div class="flex items-center gap-2 text-[10px] text-gray-600">
+            <span class="w-1.5 h-1.5 rounded-full bg-claw-green animate-pulse-glow"></span>
+            <span class="uppercase tracking-widest">Live</span>
         </div>
     </header>
 
-    <!-- Main Dashboard -->
+    <!-- Main Content -->
     <main class="flex-1 overflow-hidden">
         {{if eq .Page "sessions"}}
             {{template "dashboard_content" .}}
