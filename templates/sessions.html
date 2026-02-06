@@ -1,5 +1,5 @@
 {{define "dashboard_content"}}
-<div class="h-full flex flex-col">
+<div id="dashboard" class="h-full flex flex-col" hx-get="/partials/sessions" hx-trigger="every 5s" hx-swap="outerHTML">
     <!-- Stats Bar -->
     <div class="flex-none bg-panel border-b border-border px-4 py-2">
         <div class="flex items-center gap-6 text-sm">

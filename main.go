@@ -165,6 +165,7 @@ func main() {
 	// Routes
 	r.Get("/", handleIndex)
 	r.Get("/sessions", handleSessions)
+	r.Get("/partials/sessions", handleSessionsPartial)
 	r.Get("/session/{id}", handleSessionDetail)
 	r.Get("/api/sessions", handleAPIListSessions)
 	r.Get("/api/session/{id}/transcript", handleAPITranscript)
@@ -235,6 +236,55 @@ func handleSessions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := templates.ExecuteTemplate(w, "base", data); err != nil {
+		log.Printf("Template error: %v", err)
+		http.Error(w, err.Error(), 500)
+	}
+}
+
+func handleSessionsPartial(w http.ResponseWriter, r *http.Request) {
+	sessions := loadSessions()
+
+	// Split into categories
+	var activeSessions []Session
+	var idleSessions []Session
+	var subAgents []Session
+	var cronJobs []Session
+	var totalTokens int
+	var totalCost float64
+
+	for _, s := range sessions {
+		totalTokens += s.TotalTokens
+		totalCost += s.TotalCost
+
+		switch s.Kind {
+		case "subagent":
+			subAgents = append(subAgents, s)
+		case "cron":
+			cronJobs = append(cronJobs, s)
+		default:
+			if s.IsActive {
+				activeSessions = append(activeSessions, s)
+			} else {
+				idleSessions = append(idleSessions, s)
+			}
+		}
+	}
+
+	data := map[string]interface{}{
+		"Sessions":       sessions,
+		"ActiveSessions": activeSessions,
+		"IdleSessions":   idleSessions,
+		"SubAgents":      subAgents,
+		"CronJobs":       cronJobs,
+		"TotalCount":     len(sessions),
+		"ActiveCount":    len(activeSessions),
+		"SubCount":       len(subAgents),
+		"CronCount":      len(cronJobs),
+		"TotalTokens":    totalTokens,
+		"TotalCost":      totalCost,
+	}
+
+	if err := templates.ExecuteTemplate(w, "dashboard_content", data); err != nil {
 		log.Printf("Template error: %v", err)
 		http.Error(w, err.Error(), 500)
 	}
