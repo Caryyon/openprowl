@@ -282,16 +282,16 @@ func loadSessions() []Session {
 		// Parse transcript for metadata
 		parseSessionMetadata(sessionID, &session)
 		
-		// Determine type
-		if strings.Contains(sessionID, "subagent") {
+		// Determine type by analyzing first message content
+		session.Kind = detectSessionKind(sessionID)
+		switch session.Kind {
+		case "subagent":
 			session.TypeBadge = "SUB"
 			session.TypeColor = "purple"
-			session.Kind = "subagent"
-		} else if strings.Contains(sessionID, "cron") {
+		case "cron":
 			session.TypeBadge = "CRON"
 			session.TypeColor = "orange"
-			session.Kind = "cron"
-		} else {
+		default:
 			session.TypeBadge = "MAIN"
 			session.TypeColor = "cyan"
 			session.Kind = "main"
@@ -437,6 +437,45 @@ func loadSessionDetail(sessionID string) (*Session, []DisplayMessage) {
 	}
 	
 	return session, messages
+}
+
+// detectSessionKind looks at the first few messages to determine if this is a cron or subagent session
+func detectSessionKind(sessionID string) string {
+	transcriptPath := filepath.Join(config.OpenClawDir, "agents", "main", "sessions", sessionID+".jsonl")
+	
+	data, err := os.ReadFile(transcriptPath)
+	if err != nil {
+		return "main"
+	}
+	
+	lines := strings.Split(string(data), "\n")
+	
+	// Check first 20 lines for indicators
+	for i, line := range lines {
+		if i > 20 || line == "" {
+			break
+		}
+		
+		// Cron indicators
+		if strings.Contains(line, "HEARTBEAT") || 
+		   strings.Contains(line, "heartbeat") ||
+		   strings.Contains(line, "Cron:") ||
+		   strings.Contains(line, "autonomous dev check-in") ||
+		   strings.Contains(line, "scheduled task") {
+			return "cron"
+		}
+		
+		// Subagent indicators
+		if strings.Contains(line, "background task") ||
+		   strings.Contains(line, "sub-agent") ||
+		   strings.Contains(line, "subagent") ||
+		   strings.Contains(line, `"task":`) ||
+		   strings.Contains(line, "sessions_spawn") {
+			return "subagent"
+		}
+	}
+	
+	return "main"
 }
 
 func parseContent(raw json.RawMessage) (text string, toolCalls []string, hasThinking bool) {

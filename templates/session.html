@@ -2,99 +2,99 @@
 <div class="h-full flex flex-col">
     <!-- Session Header -->
     {{with .Session}}
-    <div class="flex-none bg-panel border-b border-border px-4 py-3">
+    <div class="flex-none bg-panel border-b border-border px-4 py-2">
         <div class="flex items-center gap-4">
-            <a href="/sessions" class="text-gray-500 hover:text-claw-cyan transition-colors">← Back</a>
-            <div class="w-px h-6 bg-border"></div>
+            <a href="/sessions" class="text-gray-500 hover:text-claw-cyan transition-colors text-xs uppercase tracking-wider">← Back</a>
+            <div class="w-px h-4 bg-border"></div>
             
             {{if eq .TypeColor "cyan"}}
-            <span class="px-2 py-1 text-xs font-bold rounded bg-claw-cyan/20 text-claw-cyan">{{.TypeBadge}}</span>
+            <span class="px-1.5 py-0.5 text-[10px] font-bold bg-claw-cyan/20 text-claw-cyan">{{.TypeBadge}}</span>
             {{else if eq .TypeColor "purple"}}
-            <span class="px-2 py-1 text-xs font-bold rounded bg-claw-purple/20 text-claw-purple">{{.TypeBadge}}</span>
+            <span class="px-1.5 py-0.5 text-[10px] font-bold bg-claw-purple/20 text-claw-purple">{{.TypeBadge}}</span>
             {{else if eq .TypeColor "orange"}}
-            <span class="px-2 py-1 text-xs font-bold rounded bg-claw-orange/20 text-claw-orange">{{.TypeBadge}}</span>
+            <span class="px-1.5 py-0.5 text-[10px] font-bold bg-claw-orange/20 text-claw-orange">{{.TypeBadge}}</span>
             {{end}}
             
-            <span class="font-mono text-gray-300">{{.SessionID}}</span>
+            <span class="font-mono text-sm text-gray-300">{{.SessionID}}</span>
             
             {{if .Model}}
-            <span class="text-xs text-gray-500 bg-surface px-2 py-1 rounded">{{.Model}}</span>
+            <span class="text-[10px] text-gray-500 bg-surface px-2 py-0.5 border border-border">{{.Model}}</span>
             {{end}}
             
             <div class="flex-1"></div>
             
-            <div class="flex items-center gap-4 text-sm">
-                <span class="text-gray-500">{{.MessageCount}} messages</span>
-                <span class="font-mono text-gray-400">{{.TotalTokens}} tokens</span>
-                <span class="font-mono text-claw-cyan">{{formatCost .TotalCost}}</span>
+            <div class="flex items-center gap-4 text-xs font-mono">
+                <span class="text-gray-500">{{.MessageCount}} msg</span>
+                <span class="text-gray-400">{{.TotalTokens}} tok</span>
+                <span class="text-claw-cyan">{{formatCost .TotalCost}}</span>
             </div>
         </div>
         {{if .CWD}}
-        <div class="mt-1 text-xs text-gray-600 font-mono">{{.CWD}}</div>
+        <div class="mt-1 text-[10px] text-gray-600 font-mono">{{.CWD}}</div>
         {{end}}
     </div>
     {{end}}
 
     <!-- Messages -->
-    <div class="flex-1 overflow-y-auto scrollbar-thin p-4">
-        <div class="max-w-5xl mx-auto space-y-3">
+    <div class="flex-1 overflow-y-auto scrollbar-thin">
+        <div class="max-w-5xl mx-auto py-4 px-4 space-y-2">
             {{range .Messages}}
-            <div class="rounded-lg border {{if eq .Role "user"}}border-claw-cyan/30 bg-claw-cyan/5{{else if .IsError}}border-claw-red/30 bg-claw-red/5{{else}}border-border bg-panel{{end}}">
+            <div class="border-l-2 {{if eq .Role "user"}}border-l-claw-cyan bg-claw-cyan/5{{else if .IsError}}border-l-claw-red bg-claw-red/5{{else}}border-l-claw-purple/50 bg-panel{{end}}">
                 <!-- Message Header -->
-                <div class="flex items-center justify-between px-4 py-2 border-b {{if eq .Role "user"}}border-claw-cyan/20{{else if .IsError}}border-claw-red/20{{else}}border-border{{end}}">
+                <div class="flex items-center justify-between px-3 py-1.5 border-b {{if eq .Role "user"}}border-claw-cyan/20{{else if .IsError}}border-claw-red/20{{else}}border-border{{end}}">
                     <div class="flex items-center gap-2">
                         {{if eq .Role "user"}}
-                        <span class="px-2 py-0.5 text-xs font-bold rounded bg-claw-cyan/20 text-claw-cyan uppercase">User</span>
+                        <span class="text-[10px] font-bold text-claw-cyan uppercase tracking-wider">User</span>
                         {{else if eq .Role "assistant"}}
-                        <span class="px-2 py-0.5 text-xs font-bold rounded bg-claw-purple/20 text-claw-purple uppercase">Assistant</span>
+                        <span class="text-[10px] font-bold text-claw-purple uppercase tracking-wider">Assistant</span>
                         {{else}}
-                        <span class="px-2 py-0.5 text-xs font-bold rounded bg-gray-700 text-gray-400 uppercase">{{.Role}}</span>
+                        <span class="text-[10px] font-bold text-gray-500 uppercase tracking-wider">{{.Role}}</span>
                         {{end}}
                         
                         {{if .IsError}}
-                        <span class="px-2 py-0.5 text-xs font-bold rounded bg-claw-red/20 text-claw-red">ERROR</span>
+                        <span class="px-1.5 py-0.5 text-[10px] font-bold bg-claw-red/20 text-claw-red">ERROR</span>
                         {{end}}
                         
                         {{if .HasThinking}}
-                        <span class="text-xs text-gray-500" title="Has thinking">💭</span>
+                        <span class="text-[10px] text-gray-600" title="Has thinking">💭</span>
                         {{end}}
                         
                         {{range .ToolCalls}}
-                        <span class="px-2 py-0.5 text-xs rounded bg-surface text-gray-400 font-mono">{{.}}</span>
+                        <span class="px-1.5 py-0.5 text-[10px] bg-surface text-gray-400 font-mono border border-border">{{.}}</span>
                         {{end}}
                     </div>
                     
-                    <div class="flex items-center gap-3 text-xs text-gray-500">
+                    <div class="flex items-center gap-3 text-[10px] text-gray-600 font-mono">
                         {{if .Model}}
-                        <span class="font-mono">{{.Model}}</span>
+                        <span>{{.Model}}</span>
                         {{end}}
                         {{if .Tokens}}
-                        <span class="font-mono">{{.Tokens}} tok</span>
+                        <span>{{.Tokens}}</span>
                         {{end}}
                         {{if .Cost}}
-                        <span class="font-mono text-claw-cyan">{{formatCost .Cost}}</span>
+                        <span class="text-claw-cyan">{{formatCost .Cost}}</span>
                         {{end}}
                         {{if not .Time.IsZero}}
-                        <span>{{.Time.Format "15:04:05"}}</span>
+                        <span class="text-gray-500">{{.Time.Format "15:04:05"}}</span>
                         {{end}}
                     </div>
                 </div>
                 
                 <!-- Message Content -->
-                <div class="px-4 py-3">
+                <div class="px-3 py-2">
                     {{if .IsError}}
-                    <div class="text-sm text-claw-red font-mono whitespace-pre-wrap">{{.ErrorMsg}}</div>
+                    <div class="text-xs text-claw-red font-mono whitespace-pre-wrap">{{.ErrorMsg}}</div>
                     {{else if .Content}}
-                    <div class="text-sm text-gray-300 whitespace-pre-wrap leading-relaxed">{{.Content}}</div>
+                    <div class="text-xs text-gray-300 whitespace-pre-wrap leading-relaxed">{{.Content}}</div>
                     {{else if .ToolCalls}}
-                    <div class="text-xs text-gray-500 italic">Tool calls only</div>
+                    <div class="text-[10px] text-gray-600 italic">Tool calls only</div>
                     {{else}}
-                    <div class="text-xs text-gray-600 italic">Empty message</div>
+                    <div class="text-[10px] text-gray-600 italic">Empty message</div>
                     {{end}}
                 </div>
             </div>
             {{else}}
-            <div class="text-center text-gray-500 py-12">No messages in transcript</div>
+            <div class="text-center text-gray-600 py-12 text-sm">No messages in transcript</div>
             {{end}}
         </div>
     </div>
