@@ -203,9 +203,13 @@ func handleSessions(w http.ResponseWriter, r *http.Request) {
 		"CronCount":   cronCount,
 		"TotalTokens": totalTokens,
 		"TotalCost":   totalCost,
+		"Page":        "sessions",
 	}
 	
-	templates.ExecuteTemplate(w, "sessions.html", data)
+	if err := templates.ExecuteTemplate(w, "base", data); err != nil {
+		log.Printf("Template error: %v", err)
+		http.Error(w, err.Error(), 500)
+	}
 }
 
 func handleSessionDetail(w http.ResponseWriter, r *http.Request) {
@@ -217,9 +221,13 @@ func handleSessionDetail(w http.ResponseWriter, r *http.Request) {
 		"Session":  session,
 		"Messages": messages,
 		"Title":    "Session: " + sessionID[:8],
+		"Page":     "session",
 	}
 	
-	templates.ExecuteTemplate(w, "session.html", data)
+	if err := templates.ExecuteTemplate(w, "base", data); err != nil {
+		log.Printf("Template error: %v", err)
+		http.Error(w, err.Error(), 500)
+	}
 }
 
 func handleAPIListSessions(w http.ResponseWriter, r *http.Request) {

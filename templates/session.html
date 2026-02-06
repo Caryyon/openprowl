@@ -1,6 +1,4 @@
-{{template "base" .}}
-
-{{define "content"}}
+{{define "session_content"}}
 <div class="space-y-6">
     <!-- Breadcrumb -->
     <div class="flex items-center gap-2 text-sm">
@@ -75,10 +73,10 @@
                         {{if .Model}}
                         <span class="font-mono">{{.Model}}</span>
                         {{end}}
-                        {{if gt .Tokens 0}}
+                        {{if .Tokens}}
                         <span class="font-mono">{{.Tokens}} tok</span>
                         {{end}}
-                        {{if gt .Cost 0}}
+                        {{if .Cost}}
                         <span class="font-mono text-claw-cyan">{{formatCost .Cost}}</span>
                         {{end}}
                         {{if not .Time.IsZero}}

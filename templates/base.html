@@ -50,7 +50,13 @@
 
     <!-- Main Content -->
     <main class="max-w-7xl mx-auto px-4 py-6">
-        {{template "content" .}}
+        {{if eq .Page "sessions"}}
+            {{template "sessions_content" .}}
+        {{else if eq .Page "session"}}
+            {{template "session_content" .}}
+        {{else}}
+            {{template "sessions_content" .}}
+        {{end}}
     </main>
 
     <!-- Footer -->
