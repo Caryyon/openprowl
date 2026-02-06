@@ -22,9 +22,16 @@
                 <span class="text-xs text-gray-500 uppercase tracking-wider">Cron</span>
             </div>
             <div class="flex-1"></div>
-            <div class="flex items-center gap-2">
-                <span class="text-xs text-gray-600 uppercase tracking-wider">Total</span>
-                <span class="text-lg font-mono font-bold text-white">{{formatCost .TotalCost}}</span>
+            <div class="flex items-center gap-4">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-claw-green uppercase tracking-wider">Today</span>
+                    <span class="text-lg font-mono font-bold text-claw-green">{{formatCost .TodayCost}}</span>
+                </div>
+                <div class="w-px h-5 bg-border"></div>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-gray-600 uppercase tracking-wider">Total</span>
+                    <span class="text-lg font-mono font-bold text-white">{{formatCost .TotalCost}}</span>
+                </div>
             </div>
         </div>
     </div>
@@ -53,10 +60,10 @@
                             <div class="font-medium text-sm text-gray-200 group-hover:text-white truncate">{{.Name}}</div>
                             <div class="text-[10px] text-gray-600 font-mono truncate">{{.SessionID}}</div>
                         </div>
-                        <div class="w-24 flex-none text-[10px] text-gray-500 font-mono text-right">{{if .Model}}{{.Model}}{{end}}</div>
+                        <div class="w-28 flex-none text-[10px] text-gray-500 font-mono text-right truncate">{{if .Model}}{{.Model}}{{end}}</div>
                         <div class="w-12 flex-none text-right text-xs text-gray-400 font-mono">{{.MessageCount}}</div>
+                        <div class="w-20 flex-none text-right text-xs text-claw-green font-mono">{{formatCost .TodayCost}}</div>
                         <div class="w-20 flex-none text-right text-xs text-gray-400 font-mono">{{formatCost .TotalCost}}</div>
-                        <div class="w-14 flex-none text-right text-[10px] text-gray-500 font-mono">{{.UpdatedTime.Format "15:04"}}</div>
                     </a>
                     {{end}}
                 </div>
@@ -84,10 +91,9 @@
                                 <div class="font-medium text-sm text-gray-400 group-hover:text-gray-200 truncate">{{.Name}}</div>
                                 <div class="text-[10px] text-gray-700 font-mono truncate">{{.SessionID}}</div>
                             </div>
-                            <div class="w-24 flex-none text-[10px] text-gray-600 font-mono text-right">{{if .Model}}{{.Model}}{{end}}</div>
                             <div class="w-12 flex-none text-right text-xs text-gray-500 font-mono">{{.MessageCount}}</div>
                             <div class="w-20 flex-none text-right text-xs text-gray-600 font-mono">{{formatCost .TotalCost}}</div>
-                            <div class="w-20 flex-none text-right text-[10px] text-gray-600 font-mono">{{.UpdatedTime.Format "Jan 2 15:04"}}</div>
+                            <div class="w-24 flex-none text-right text-[10px] text-gray-600 font-mono">{{.UpdatedTime.Format "Jan 2 15:04"}}</div>
                         </a>
                         {{end}}
                     </div>
@@ -114,15 +120,14 @@
                         {{range .SubAgents}}
                         <a href="/session/{{.SessionID}}" class="block px-4 py-2 hover:bg-claw-purple/10 transition-colors group">
                             <div class="flex items-center justify-between">
-                                <span class="font-medium text-sm text-gray-300 group-hover:text-white">{{.Name}}</span>
+                                <span class="font-medium text-sm text-gray-300 group-hover:text-white truncate">{{.Name}}</span>
                                 {{if .IsActive}}
-                                <span class="w-1.5 h-1.5 bg-claw-green animate-pulse"></span>
+                                <span class="w-1.5 h-1.5 bg-claw-green animate-pulse flex-none ml-2"></span>
                                 {{else}}
-                                <span class="w-1.5 h-1.5 bg-gray-600"></span>
+                                <span class="w-1.5 h-1.5 bg-gray-600 flex-none ml-2"></span>
                                 {{end}}
                             </div>
                             <div class="flex items-center justify-between mt-1 text-[10px] text-gray-500">
-                                <span class="font-mono">{{truncate .SessionID 12}}</span>
                                 <span>{{.MessageCount}} msg</span>
                                 <span class="font-mono">{{formatCost .TotalCost}}</span>
                             </div>
@@ -148,15 +153,14 @@
                         {{range .CronJobs}}
                         <a href="/session/{{.SessionID}}" class="block px-4 py-2 hover:bg-claw-orange/10 transition-colors group">
                             <div class="flex items-center justify-between">
-                                <span class="font-medium text-sm text-gray-300 group-hover:text-white">{{.Name}}</span>
+                                <span class="font-medium text-sm text-gray-300 group-hover:text-white truncate">{{.Name}}</span>
                                 {{if .IsActive}}
-                                <span class="w-1.5 h-1.5 bg-claw-green animate-pulse"></span>
+                                <span class="w-1.5 h-1.5 bg-claw-green animate-pulse flex-none ml-2"></span>
                                 {{else}}
-                                <span class="w-1.5 h-1.5 bg-gray-600"></span>
+                                <span class="w-1.5 h-1.5 bg-gray-600 flex-none ml-2"></span>
                                 {{end}}
                             </div>
                             <div class="flex items-center justify-between mt-1 text-[10px] text-gray-500">
-                                <span class="font-mono">{{truncate .SessionID 12}}</span>
                                 <span>{{.MessageCount}} msg</span>
                                 <span class="font-mono">{{formatCost .TotalCost}}</span>
                             </div>

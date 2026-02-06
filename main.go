@@ -22,7 +22,6 @@ import (
 var content embed.FS
 
 // SessionsJSON represents the sessions.json file structure
-// Key is the session key like "agent:main:cron:..." or "agent:main:subagent:..."
 type SessionsJSON map[string]SessionEntry
 
 // SessionEntry is a single session from sessions.json
@@ -35,6 +34,19 @@ type SessionEntry struct {
 	TotalTokens   int    `json:"totalTokens"`
 	ContextTokens int    `json:"contextTokens"`
 	SpawnedBy     string `json:"spawnedBy,omitempty"`
+}
+
+// CronJobsFile represents the cron jobs.json structure
+type CronJobsFile struct {
+	Version int       `json:"version"`
+	Jobs    []CronJob `json:"jobs"`
+}
+
+// CronJob represents a single cron job
+type CronJob struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Enabled bool   `json:"enabled"`
 }
 
 // TranscriptEntry represents a line in the JSONL transcript
@@ -89,13 +101,14 @@ type ContentBlock struct {
 type Session struct {
 	SessionID    string
 	Key          string
-	Name         string // Label or derived name
+	Name         string
 	Model        string
 	Provider     string
 	Channel      string
 	MessageCount int
 	TotalTokens  int
 	TotalCost    float64
+	TodayCost    float64
 	UpdatedTime  time.Time
 	IsActive     bool
 	TypeBadge    string
@@ -126,15 +139,17 @@ type Config struct {
 
 var config Config
 var templates *template.Template
+var cronJobNames map[string]string // cron job ID -> name
 
 func main() {
-	// Load config from environment
 	config = Config{
 		OpenClawDir: getEnv("OPENCLAW_DIR", filepath.Join(os.Getenv("HOME"), ".openclaw")),
 		Port:        getEnv("PORT", "3600"),
 	}
 
-	// Parse templates with custom functions
+	// Load cron job names
+	cronJobNames = loadCronJobNames()
+
 	funcMap := template.FuncMap{
 		"truncate": func(s string, n int) string {
 			if len(s) <= n {
@@ -143,7 +158,7 @@ func main() {
 			return s[:n] + "..."
 		},
 		"formatCost": func(c float64) string {
-			return fmt.Sprintf("$%.4f", c)
+			return fmt.Sprintf("$%.2f", c)
 		},
 	}
 
@@ -153,16 +168,13 @@ func main() {
 		log.Fatal("Failed to parse templates:", err)
 	}
 
-	// Setup router
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 
-	// Static files
 	staticFS, _ := fs.Sub(content, "static")
 	r.Handle("/static/*", http.StripPrefix("/static/", http.FileServer(http.FS(staticFS))))
 
-	// Routes
 	r.Get("/", handleIndex)
 	r.Get("/sessions", handleSessions)
 	r.Get("/partials/sessions", handleSessionsPartial)
@@ -170,7 +182,6 @@ func main() {
 	r.Get("/api/sessions", handleAPIListSessions)
 	r.Get("/api/session/{id}/transcript", handleAPITranscript)
 
-	// Start server
 	addr := ":" + config.Port
 	log.Printf("🐾 OpenProwl starting on http://localhost%s", addr)
 	log.Printf("   OpenClaw dir: %s", config.OpenClawDir)
@@ -184,33 +195,51 @@ func getEnv(key, fallback string) string {
 	return fallback
 }
 
+func loadCronJobNames() map[string]string {
+	names := make(map[string]string)
+	
+	jobsFile := filepath.Join(config.OpenClawDir, "cron", "jobs.json")
+	data, err := os.ReadFile(jobsFile)
+	if err != nil {
+		log.Printf("Could not load cron jobs: %v", err)
+		return names
+	}
+
+	var jobs CronJobsFile
+	if err := json.Unmarshal(data, &jobs); err != nil {
+		log.Printf("Could not parse cron jobs: %v", err)
+		return names
+	}
+
+	for _, job := range jobs.Jobs {
+		names[job.ID] = job.Name
+	}
+	
+	log.Printf("Loaded %d cron job names", len(names))
+	return names
+}
+
 func handleIndex(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/sessions", http.StatusFound)
 }
 
-func handleSessions(w http.ResponseWriter, r *http.Request) {
-	sessions := loadSessions()
-
-	// Split into categories
+func buildSessionData(sessions []Session) map[string]interface{} {
 	var activeSessions []Session
 	var idleSessions []Session
 	var subAgents []Session
 	var cronJobs []Session
-	var totalTokens int
-	var totalCost float64
+	var totalCost, todayCost float64
 
 	for _, s := range sessions {
-		totalTokens += s.TotalTokens
 		totalCost += s.TotalCost
+		todayCost += s.TodayCost
 
-		// Categorize by type
 		switch s.Kind {
 		case "subagent":
 			subAgents = append(subAgents, s)
 		case "cron":
 			cronJobs = append(cronJobs, s)
 		default:
-			// Main sessions split by active/idle
 			if s.IsActive {
 				activeSessions = append(activeSessions, s)
 			} else {
@@ -219,21 +248,26 @@ func handleSessions(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	data := map[string]interface{}{
+	return map[string]interface{}{
 		"Sessions":       sessions,
 		"ActiveSessions": activeSessions,
 		"IdleSessions":   idleSessions,
 		"SubAgents":      subAgents,
 		"CronJobs":       cronJobs,
-		"Title":          "Dashboard",
 		"TotalCount":     len(sessions),
 		"ActiveCount":    len(activeSessions),
 		"SubCount":       len(subAgents),
 		"CronCount":      len(cronJobs),
-		"TotalTokens":    totalTokens,
 		"TotalCost":      totalCost,
-		"Page":           "sessions",
+		"TodayCost":      todayCost,
 	}
+}
+
+func handleSessions(w http.ResponseWriter, r *http.Request) {
+	sessions := loadSessions()
+	data := buildSessionData(sessions)
+	data["Title"] = "Dashboard"
+	data["Page"] = "sessions"
 
 	if err := templates.ExecuteTemplate(w, "base", data); err != nil {
 		log.Printf("Template error: %v", err)
@@ -243,46 +277,7 @@ func handleSessions(w http.ResponseWriter, r *http.Request) {
 
 func handleSessionsPartial(w http.ResponseWriter, r *http.Request) {
 	sessions := loadSessions()
-
-	// Split into categories
-	var activeSessions []Session
-	var idleSessions []Session
-	var subAgents []Session
-	var cronJobs []Session
-	var totalTokens int
-	var totalCost float64
-
-	for _, s := range sessions {
-		totalTokens += s.TotalTokens
-		totalCost += s.TotalCost
-
-		switch s.Kind {
-		case "subagent":
-			subAgents = append(subAgents, s)
-		case "cron":
-			cronJobs = append(cronJobs, s)
-		default:
-			if s.IsActive {
-				activeSessions = append(activeSessions, s)
-			} else {
-				idleSessions = append(idleSessions, s)
-			}
-		}
-	}
-
-	data := map[string]interface{}{
-		"Sessions":       sessions,
-		"ActiveSessions": activeSessions,
-		"IdleSessions":   idleSessions,
-		"SubAgents":      subAgents,
-		"CronJobs":       cronJobs,
-		"TotalCount":     len(sessions),
-		"ActiveCount":    len(activeSessions),
-		"SubCount":       len(subAgents),
-		"CronCount":      len(cronJobs),
-		"TotalTokens":    totalTokens,
-		"TotalCost":      totalCost,
-	}
+	data := buildSessionData(sessions)
 
 	if err := templates.ExecuteTemplate(w, "dashboard_content", data); err != nil {
 		log.Printf("Template error: %v", err)
@@ -292,7 +287,6 @@ func handleSessionsPartial(w http.ResponseWriter, r *http.Request) {
 
 func handleSessionDetail(w http.ResponseWriter, r *http.Request) {
 	sessionID := chi.URLParam(r, "id")
-
 	session, messages := loadSessionDetail(sessionID)
 
 	data := map[string]interface{}{
@@ -321,26 +315,21 @@ func handleAPITranscript(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(messages)
 }
 
-// loadSessionsFromJSON reads the sessions.json metadata file
 func loadSessionsFromJSON() SessionsJSON {
 	sessionsFile := filepath.Join(config.OpenClawDir, "agents", "main", "sessions", "sessions.json")
-
 	data, err := os.ReadFile(sessionsFile)
 	if err != nil {
-		log.Printf("Failed to read sessions.json: %v", err)
 		return nil
 	}
 
 	var sessions SessionsJSON
 	if err := json.Unmarshal(data, &sessions); err != nil {
-		log.Printf("Failed to parse sessions.json: %v", err)
 		return nil
 	}
-
 	return sessions
 }
 
-// parseSessionKind extracts kind from session key like "agent:main:cron:..." or "agent:main:subagent:..."
+// parseSessionKind extracts kind from session key - this is the authoritative source
 func parseSessionKind(key string) string {
 	parts := strings.Split(key, ":")
 	if len(parts) >= 3 {
@@ -356,34 +345,46 @@ func parseSessionKind(key string) string {
 	return "main"
 }
 
+// extractCronID gets the cron job ID from a session key like "agent:main:cron:abc123-..."
+func extractCronID(key string) string {
+	parts := strings.Split(key, ":")
+	if len(parts) >= 4 && parts[2] == "cron" {
+		return parts[3]
+	}
+	return ""
+}
+
 func loadSessions() []Session {
 	var sessions []Session
 	seen := make(map[string]bool)
 
-	// Load session metadata from sessions.json for labels/metadata
 	sessionsData := loadSessionsFromJSON()
 
-	// Build a map of sessionID -> metadata for quick lookup
+	// Build maps for quick lookup
 	sessionMeta := make(map[string]struct {
 		Key   string
 		Entry SessionEntry
 	})
+	keyBySessionID := make(map[string]string)
+	
 	if sessionsData != nil {
 		for key, entry := range sessionsData {
 			sessionMeta[entry.SessionID] = struct {
 				Key   string
 				Entry SessionEntry
 			}{key, entry}
+			keyBySessionID[entry.SessionID] = key
 		}
 	}
 
-	// Scan all transcript files to get ALL sessions
 	sessionsDir := filepath.Join(config.OpenClawDir, "agents", "main", "sessions")
 	files, err := os.ReadDir(sessionsDir)
 	if err != nil {
 		log.Printf("Failed to read sessions dir: %v", err)
 		return sessions
 	}
+
+	today := time.Now().Truncate(24 * time.Hour)
 
 	for _, f := range files {
 		if !strings.HasSuffix(f.Name(), ".jsonl") {
@@ -402,42 +403,38 @@ func loadSessions() []Session {
 			SessionID:   sessionID,
 			UpdatedTime: info.ModTime(),
 			IsActive:    time.Since(info.ModTime()) < 30*time.Minute,
+			Kind:        "main", // default
 		}
 
-		// Check if we have metadata from sessions.json
+		// Check if we have metadata from sessions.json - this is authoritative for type
 		if meta, ok := sessionMeta[sessionID]; ok {
 			session.Key = meta.Key
 			session.Name = meta.Entry.Label
 			session.Model = meta.Entry.Model
 			session.Channel = meta.Entry.Channel
 			session.TotalTokens = meta.Entry.TotalTokens
-			session.Kind = parseSessionKind(meta.Key)
-			// Use the metadata timestamp if available (more accurate)
+			session.Kind = parseSessionKind(meta.Key) // Use key-based detection
+			
 			if meta.Entry.UpdatedAt > 0 {
 				session.UpdatedTime = time.UnixMilli(meta.Entry.UpdatedAt)
 				session.IsActive = time.Since(session.UpdatedTime) < 30*time.Minute
 			}
-		} else {
-			// No metadata - detect kind from content
-			session.Kind = detectSessionKind(sessionID)
 		}
 
-		// Derive display name if no label
+		// Derive display name
 		if session.Name == "" {
 			switch session.Kind {
 			case "main":
-				session.Name = "main"
+				// For main sessions, show date
+				session.Name = session.UpdatedTime.Format("Jan 2 15:04")
 			case "cron":
-				if session.Key != "" {
-					parts := strings.Split(session.Key, ":")
-					if len(parts) >= 4 {
-						cronID := parts[3]
-						if len(cronID) > 8 {
-							cronID = cronID[:8]
-						}
-						session.Name = "cron-" + cronID
+				// Try to get actual cron job name
+				cronID := extractCronID(session.Key)
+				if cronID != "" {
+					if name, ok := cronJobNames[cronID]; ok {
+						session.Name = name
 					} else {
-						session.Name = "cron"
+						session.Name = "cron-" + cronID[:8]
 					}
 				} else {
 					session.Name = "cron-" + sessionID[:8]
@@ -463,7 +460,7 @@ func loadSessions() []Session {
 		}
 
 		// Parse transcript for cost/message data
-		parseSessionCost(sessionID, &session)
+		parseSessionCostWithToday(sessionID, &session, today)
 
 		sessions = append(sessions, session)
 	}
@@ -476,63 +473,7 @@ func loadSessions() []Session {
 	return sessions
 }
 
-// loadSessionsFromFiles is the fallback when sessions.json is unavailable
-func loadSessionsFromFiles() []Session {
-	var sessions []Session
-
-	sessionsDir := filepath.Join(config.OpenClawDir, "agents", "main", "sessions")
-
-	files, err := os.ReadDir(sessionsDir)
-	if err != nil {
-		log.Printf("Failed to read sessions dir: %v", err)
-		return sessions
-	}
-
-	for _, f := range files {
-		if !strings.HasSuffix(f.Name(), ".jsonl") {
-			continue
-		}
-
-		sessionID := strings.TrimSuffix(f.Name(), ".jsonl")
-		info, _ := f.Info()
-
-		session := Session{
-			SessionID:   sessionID,
-			Name:        sessionID[:12],
-			UpdatedTime: info.ModTime(),
-			IsActive:    time.Since(info.ModTime()) < 30*time.Minute,
-		}
-
-		// Parse transcript for metadata
-		parseSessionMetadata(sessionID, &session)
-
-		// Determine type by analyzing first message content
-		session.Kind = detectSessionKind(sessionID)
-		switch session.Kind {
-		case "subagent":
-			session.TypeBadge = "SUB"
-			session.TypeColor = "purple"
-		case "cron":
-			session.TypeBadge = "CRON"
-			session.TypeColor = "orange"
-		default:
-			session.TypeBadge = "MAIN"
-			session.TypeColor = "cyan"
-			session.Kind = "main"
-		}
-
-		sessions = append(sessions, session)
-	}
-
-	// Sort by updated time, most recent first
-	sort.Slice(sessions, func(i, j int) bool {
-		return sessions[i].UpdatedTime.After(sessions[j].UpdatedTime)
-	})
-
-	return sessions
-}
-
-func parseSessionCost(sessionID string, session *Session) {
+func parseSessionCostWithToday(sessionID string, session *Session, today time.Time) {
 	transcriptPath := filepath.Join(config.OpenClawDir, "agents", "main", "sessions", sessionID+".jsonl")
 
 	data, err := os.ReadFile(transcriptPath)
@@ -551,58 +492,26 @@ func parseSessionCost(sessionID string, session *Session) {
 			continue
 		}
 
-		// Get session CWD
 		if entry.Type == "session" && entry.CWD != "" {
 			session.CWD = entry.CWD
 		}
 
-		// Count messages and cost
 		if entry.Type == "message" && entry.Message != nil {
 			session.MessageCount++
 			if entry.Message.Usage != nil && entry.Message.Usage.Cost != nil {
-				session.TotalCost += entry.Message.Usage.Cost.Total
-			}
-		}
-	}
-}
+				cost := entry.Message.Usage.Cost.Total
+				session.TotalCost += cost
 
-func parseSessionMetadata(sessionID string, session *Session) {
-	transcriptPath := filepath.Join(config.OpenClawDir, "agents", "main", "sessions", sessionID+".jsonl")
-
-	data, err := os.ReadFile(transcriptPath)
-	if err != nil {
-		return
-	}
-
-	lines := strings.Split(string(data), "\n")
-	for _, line := range lines {
-		if line == "" {
-			continue
-		}
-
-		var entry TranscriptEntry
-		if err := json.Unmarshal([]byte(line), &entry); err != nil {
-			continue
-		}
-
-		// Get session CWD
-		if entry.Type == "session" && entry.CWD != "" {
-			session.CWD = entry.CWD
-		}
-
-		// Get model info
-		if entry.Type == "model_change" && entry.ModelID != "" {
-			session.Model = entry.ModelID
-			session.Provider = entry.Provider
-		}
-
-		// Count messages and tokens
-		if entry.Type == "message" && entry.Message != nil {
-			session.MessageCount++
-			if entry.Message.Usage != nil {
-				session.TotalTokens += entry.Message.Usage.TotalTokens
-				if entry.Message.Usage.Cost != nil {
-					session.TotalCost += entry.Message.Usage.Cost.Total
+				// Check if this message is from today
+				var msgTime time.Time
+				if entry.Message.Timestamp > 0 {
+					msgTime = time.UnixMilli(entry.Message.Timestamp)
+				} else if entry.Timestamp != "" {
+					msgTime, _ = time.Parse(time.RFC3339, entry.Timestamp)
+				}
+				
+				if !msgTime.IsZero() && msgTime.After(today) {
+					session.TodayCost += cost
 				}
 			}
 		}
@@ -613,7 +522,6 @@ func loadSessionDetail(sessionID string) (*Session, []DisplayMessage) {
 	session := &Session{SessionID: sessionID}
 	var messages []DisplayMessage
 
-	// Try to get name from sessions.json
 	sessionsData := loadSessionsFromJSON()
 	for key, entry := range sessionsData {
 		if entry.SessionID == sessionID {
@@ -622,6 +530,14 @@ func loadSessionDetail(sessionID string) (*Session, []DisplayMessage) {
 			session.Kind = parseSessionKind(key)
 			session.Model = entry.Model
 			session.TotalTokens = entry.TotalTokens
+			
+			// Get cron name if applicable
+			if session.Kind == "cron" && session.Name == "" {
+				cronID := extractCronID(key)
+				if name, ok := cronJobNames[cronID]; ok {
+					session.Name = name
+				}
+			}
 			break
 		}
 	}
@@ -645,7 +561,6 @@ func loadSessionDetail(sessionID string) (*Session, []DisplayMessage) {
 			continue
 		}
 
-		// Update session metadata
 		if entry.Type == "session" && entry.CWD != "" {
 			session.CWD = entry.CWD
 		}
@@ -656,21 +571,18 @@ func loadSessionDetail(sessionID string) (*Session, []DisplayMessage) {
 			session.Provider = entry.Provider
 		}
 
-		// Parse messages
 		if entry.Type == "message" && entry.Message != nil {
 			msg := DisplayMessage{
 				Role:  entry.Message.Role,
 				Model: entry.Message.Model,
 			}
 
-			// Parse timestamp
 			if entry.Message.Timestamp > 0 {
 				msg.Time = time.UnixMilli(entry.Message.Timestamp)
 			} else if entry.Timestamp != "" {
 				msg.Time, _ = time.Parse(time.RFC3339, entry.Timestamp)
 			}
 
-			// Parse usage
 			if entry.Message.Usage != nil {
 				msg.Tokens = entry.Message.Usage.TotalTokens
 				if entry.Message.Usage.Cost != nil {
@@ -679,13 +591,11 @@ func loadSessionDetail(sessionID string) (*Session, []DisplayMessage) {
 				session.TotalCost += msg.Cost
 			}
 
-			// Check for errors
 			if entry.Message.StopReason == "error" {
 				msg.IsError = true
 				msg.ErrorMsg = entry.Message.ErrorMessage
 			}
 
-			// Parse content
 			msg.Content, msg.ToolCalls, msg.HasThinking = parseContent(entry.Message.Content)
 
 			session.MessageCount++
@@ -693,9 +603,8 @@ func loadSessionDetail(sessionID string) (*Session, []DisplayMessage) {
 		}
 	}
 
-	// Set type badge/color if not already set
 	if session.Kind == "" {
-		session.Kind = detectSessionKind(sessionID)
+		session.Kind = "main"
 	}
 	switch session.Kind {
 	case "subagent":
@@ -712,57 +621,16 @@ func loadSessionDetail(sessionID string) (*Session, []DisplayMessage) {
 	return session, messages
 }
 
-// detectSessionKind looks at the first few messages to determine if this is a cron or subagent session
-func detectSessionKind(sessionID string) string {
-	transcriptPath := filepath.Join(config.OpenClawDir, "agents", "main", "sessions", sessionID+".jsonl")
-
-	data, err := os.ReadFile(transcriptPath)
-	if err != nil {
-		return "main"
-	}
-
-	lines := strings.Split(string(data), "\n")
-
-	// Check first 20 lines for indicators
-	for i, line := range lines {
-		if i > 20 || line == "" {
-			break
-		}
-
-		// Cron indicators
-		if strings.Contains(line, "HEARTBEAT") ||
-			strings.Contains(line, "heartbeat") ||
-			strings.Contains(line, "Cron:") ||
-			strings.Contains(line, "autonomous dev check-in") ||
-			strings.Contains(line, "scheduled task") {
-			return "cron"
-		}
-
-		// Subagent indicators
-		if strings.Contains(line, "background task") ||
-			strings.Contains(line, "sub-agent") ||
-			strings.Contains(line, "subagent") ||
-			strings.Contains(line, `"task":`) ||
-			strings.Contains(line, "sessions_spawn") {
-			return "subagent"
-		}
-	}
-
-	return "main"
-}
-
 func parseContent(raw json.RawMessage) (text string, toolCalls []string, hasThinking bool) {
 	if len(raw) == 0 {
 		return "", nil, false
 	}
 
-	// Try as string first
 	var str string
 	if json.Unmarshal(raw, &str) == nil {
 		return str, nil, false
 	}
 
-	// Try as array of content blocks
 	var blocks []ContentBlock
 	if json.Unmarshal(raw, &blocks) == nil {
 		var texts []string
