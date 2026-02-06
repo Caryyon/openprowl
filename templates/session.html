@@ -1,0 +1,76 @@
+{{template "base" .}}
+
+{{define "content"}}
+<div class="space-y-6">
+    <!-- Breadcrumb -->
+    <div class="flex items-center gap-2 text-sm">
+        <a href="/sessions" class="text-gray-500 hover:text-claw-cyan">Sessions</a>
+        <span class="text-gray-600">/</span>
+        <span class="text-gray-300">{{.Title}}</span>
+    </div>
+
+    <!-- Session Header -->
+    {{with .Session}}
+    <div class="bg-panel border border-border rounded p-6">
+        <div class="flex items-start justify-between">
+            <div>
+                <div class="flex items-center gap-3 mb-2">
+                    {{if eq .TypeColor "cyan"}}
+                    <span class="px-2 py-1 text-xs font-bold rounded bg-claw-cyan/20 text-claw-cyan">{{.TypeBadge}}</span>
+                    {{else if eq .TypeColor "purple"}}
+                    <span class="px-2 py-1 text-xs font-bold rounded bg-claw-purple/20 text-claw-purple">{{.TypeBadge}}</span>
+                    {{else if eq .TypeColor "orange"}}
+                    <span class="px-2 py-1 text-xs font-bold rounded bg-claw-orange/20 text-claw-orange">{{.TypeBadge}}</span>
+                    {{end}}
+                    
+                    {{if .IsActive}}
+                    <span class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-claw-green animate-pulse"></span>
+                        <span class="text-claw-green text-xs uppercase">Active</span>
+                    </span>
+                    {{end}}
+                </div>
+                <h2 class="text-xl font-mono text-gray-200">{{.SessionID}}</h2>
+                {{if .Label}}
+                <p class="text-sm text-gray-500 mt-1">Label: {{.Label}}</p>
+                {{end}}
+            </div>
+            <div class="text-right text-sm text-gray-500">
+                <div>Last active: {{.UpdatedTime.Format "Jan 2, 2006 15:04:05"}}</div>
+                <div>Messages: {{.TotalTokens}}</div>
+            </div>
+        </div>
+    </div>
+    {{end}}
+
+    <!-- Transcript -->
+    <div class="bg-panel border border-border rounded overflow-hidden">
+        <div class="border-b border-border px-4 py-3 bg-void/50">
+            <h3 class="text-sm font-bold uppercase tracking-wider text-gray-400">Transcript</h3>
+        </div>
+        <div class="divide-y divide-border max-h-[600px] overflow-y-auto">
+            {{range .Transcript}}
+            <div class="p-4 {{if eq .Role "user"}}bg-claw-cyan/5{{else if eq .Role "assistant"}}bg-claw-purple/5{{else}}bg-void/30{{end}}">
+                <div class="flex items-center gap-2 mb-2">
+                    {{if eq .Role "user"}}
+                    <span class="px-2 py-0.5 text-xs font-bold rounded bg-claw-cyan/20 text-claw-cyan uppercase">User</span>
+                    {{else if eq .Role "assistant"}}
+                    <span class="px-2 py-0.5 text-xs font-bold rounded bg-claw-purple/20 text-claw-purple uppercase">Assistant</span>
+                    {{else}}
+                    <span class="px-2 py-0.5 text-xs font-bold rounded bg-gray-500/20 text-gray-400 uppercase">{{.Role}}</span>
+                    {{end}}
+                    {{if not .Time.IsZero}}
+                    <span class="text-xs text-gray-600">{{.Time.Format "15:04:05"}}</span>
+                    {{end}}
+                </div>
+                <div class="text-sm text-gray-300 whitespace-pre-wrap font-mono leading-relaxed">{{.Text}}</div>
+            </div>
+            {{else}}
+            <div class="p-8 text-center text-gray-500">
+                No messages in transcript
+            </div>
+            {{end}}
+        </div>
+    </div>
+</div>
+{{end}}

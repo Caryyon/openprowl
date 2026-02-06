@@ -1,0 +1,64 @@
+{{define "base"}}
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Title}} | Prowl</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        void: '#0d0d0d',
+                        panel: '#1a1a1a',
+                        border: '#2f2f2f',
+                        claw: {
+                            cyan: '#4ecdc4',
+                            purple: '#a855f7',
+                            orange: '#f97316',
+                            green: '#4d9f5d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background: #0d0d0d; }
+        .glow-cyan { box-shadow: 0 0 20px rgba(78, 205, 196, 0.2); }
+        .glow-purple { box-shadow: 0 0 20px rgba(168, 85, 247, 0.2); }
+    </style>
+</head>
+<body class="bg-void text-gray-100 min-h-screen">
+    <!-- Header -->
+    <header class="border-b border-border bg-panel/80 backdrop-blur sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <span class="text-2xl">🐾</span>
+                <h1 class="text-xl font-bold tracking-wider text-claw-cyan">PROWL</h1>
+                <span class="text-xs text-gray-500 uppercase tracking-widest">OpenClaw Agent Monitor</span>
+            </div>
+            <nav class="flex items-center gap-4">
+                <a href="/sessions" class="text-sm text-gray-400 hover:text-claw-cyan transition-colors uppercase tracking-wider">Sessions</a>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 py-6">
+        {{template "content" .}}
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-border mt-12 py-6">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-gray-600">
+            Prowl • OpenClaw Agent Dashboard
+        </div>
+    </footer>
+</body>
+</html>
+{{end}}

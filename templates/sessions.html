@@ -1,0 +1,116 @@
+{{template "base" .}}
+
+{{define "content"}}
+<div class="space-y-6">
+    <!-- Page Header -->
+    <div class="flex items-center justify-between">
+        <div>
+            <h2 class="text-2xl font-bold tracking-wider">SESSIONS</h2>
+            <p class="text-sm text-gray-500 mt-1">Monitor your OpenClaw agents and sub-agents</p>
+        </div>
+        <button 
+            hx-get="/api/sessions" 
+            hx-trigger="click"
+            hx-swap="none"
+            onclick="location.reload()"
+            class="px-4 py-2 bg-panel border border-border rounded hover:border-claw-cyan transition-colors text-sm uppercase tracking-wider"
+        >
+            Refresh
+        </button>
+    </div>
+
+    <!-- Stats -->
+    <div class="grid grid-cols-4 gap-4">
+        {{$active := 0}}
+        {{$subs := 0}}
+        {{$crons := 0}}
+        {{$total := len .Sessions}}
+        {{range .Sessions}}
+            {{if .IsActive}}{{$active = 1}}{{end}}
+            {{if eq .Kind "subagent"}}{{$subs = 1}}{{end}}
+            {{if eq .Kind "cron"}}{{$crons = 1}}{{end}}
+        {{end}}
+        
+        <div class="bg-panel border border-border p-4 rounded">
+            <div class="text-3xl font-bold text-claw-cyan">{{$total}}</div>
+            <div class="text-xs text-gray-500 uppercase tracking-wider mt-1">Total Sessions</div>
+        </div>
+        <div class="bg-panel border border-claw-green/30 p-4 rounded">
+            <div class="text-3xl font-bold text-claw-green">{{$active}}</div>
+            <div class="text-xs text-gray-500 uppercase tracking-wider mt-1">Active</div>
+        </div>
+        <div class="bg-panel border border-claw-purple/30 p-4 rounded">
+            <div class="text-3xl font-bold text-claw-purple">{{$subs}}</div>
+            <div class="text-xs text-gray-500 uppercase tracking-wider mt-1">Sub-agents</div>
+        </div>
+        <div class="bg-panel border border-claw-orange/30 p-4 rounded">
+            <div class="text-3xl font-bold text-claw-orange">{{$crons}}</div>
+            <div class="text-xs text-gray-500 uppercase tracking-wider mt-1">Cron Jobs</div>
+        </div>
+    </div>
+
+    <!-- Sessions List -->
+    <div class="bg-panel border border-border rounded overflow-hidden">
+        <table class="w-full">
+            <thead class="border-b border-border bg-void/50">
+                <tr class="text-xs text-gray-500 uppercase tracking-wider">
+                    <th class="text-left px-4 py-3">Type</th>
+                    <th class="text-left px-4 py-3">Session ID</th>
+                    <th class="text-left px-4 py-3">Status</th>
+                    <th class="text-left px-4 py-3">Messages</th>
+                    <th class="text-left px-4 py-3">Last Active</th>
+                    <th class="text-left px-4 py-3">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+                {{range .Sessions}}
+                <tr class="hover:bg-void/30 transition-colors">
+                    <td class="px-4 py-3">
+                        {{if eq .TypeColor "cyan"}}
+                        <span class="px-2 py-1 text-xs font-bold rounded bg-claw-cyan/20 text-claw-cyan">{{.TypeBadge}}</span>
+                        {{else if eq .TypeColor "purple"}}
+                        <span class="px-2 py-1 text-xs font-bold rounded bg-claw-purple/20 text-claw-purple">{{.TypeBadge}}</span>
+                        {{else if eq .TypeColor "orange"}}
+                        <span class="px-2 py-1 text-xs font-bold rounded bg-claw-orange/20 text-claw-orange">{{.TypeBadge}}</span>
+                        {{else}}
+                        <span class="px-2 py-1 text-xs font-bold rounded bg-gray-500/20 text-gray-400">{{.TypeBadge}}</span>
+                        {{end}}
+                    </td>
+                    <td class="px-4 py-3 font-mono text-sm">
+                        <span class="text-gray-300">{{slice .SessionID 0 8}}...</span>
+                    </td>
+                    <td class="px-4 py-3">
+                        {{if .IsActive}}
+                        <span class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-claw-green animate-pulse"></span>
+                            <span class="text-claw-green text-xs uppercase">Active</span>
+                        </span>
+                        {{else}}
+                        <span class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-gray-600"></span>
+                            <span class="text-gray-500 text-xs uppercase">Idle</span>
+                        </span>
+                        {{end}}
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-400">
+                        {{.TotalTokens}}
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-500">
+                        {{.UpdatedTime.Format "Jan 2 15:04"}}
+                    </td>
+                    <td class="px-4 py-3">
+                        <a href="/session/{{.SessionID}}" class="text-claw-cyan hover:underline text-sm">View →</a>
+                    </td>
+                </tr>
+                {{else}}
+                <tr>
+                    <td colspan="6" class="px-4 py-8 text-center text-gray-500">
+                        No sessions found
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+{{end}}
