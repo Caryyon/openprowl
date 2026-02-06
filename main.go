@@ -173,10 +173,11 @@ func handleIndex(w http.ResponseWriter, r *http.Request) {
 func handleSessions(w http.ResponseWriter, r *http.Request) {
 	sessions := loadSessions()
 	
-	// Calculate totals
+	// Split into active and idle
+	var activeSessions []Session
+	var idleSessions []Session
 	var totalTokens int
 	var totalCost float64
-	var activeCount int
 	var subCount int
 	var cronCount int
 	
@@ -184,7 +185,9 @@ func handleSessions(w http.ResponseWriter, r *http.Request) {
 		totalTokens += s.TotalTokens
 		totalCost += s.TotalCost
 		if s.IsActive {
-			activeCount++
+			activeSessions = append(activeSessions, s)
+		} else {
+			idleSessions = append(idleSessions, s)
 		}
 		if s.Kind == "subagent" {
 			subCount++
@@ -195,15 +198,17 @@ func handleSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	
 	data := map[string]interface{}{
-		"Sessions":    sessions,
-		"Title":       "Sessions",
-		"TotalCount":  len(sessions),
-		"ActiveCount": activeCount,
-		"SubCount":    subCount,
-		"CronCount":   cronCount,
-		"TotalTokens": totalTokens,
-		"TotalCost":   totalCost,
-		"Page":        "sessions",
+		"Sessions":       sessions,
+		"ActiveSessions": activeSessions,
+		"IdleSessions":   idleSessions,
+		"Title":          "Sessions",
+		"TotalCount":     len(sessions),
+		"ActiveCount":    len(activeSessions),
+		"SubCount":       subCount,
+		"CronCount":      cronCount,
+		"TotalTokens":    totalTokens,
+		"TotalCost":      totalCost,
+		"Page":           "sessions",
 	}
 	
 	if err := templates.ExecuteTemplate(w, "base", data); err != nil {

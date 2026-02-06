@@ -38,24 +38,77 @@
         </div>
     </div>
 
-    <!-- Sessions List -->
-    <div class="bg-panel border border-border rounded overflow-hidden">
+    <!-- Active Sessions -->
+    {{if .ActiveSessions}}
+    <div class="bg-panel border border-claw-green/30 rounded overflow-hidden">
+        <div class="border-b border-claw-green/30 bg-claw-green/5 px-4 py-3 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-claw-green animate-pulse"></span>
+            <h3 class="text-sm font-bold uppercase tracking-wider text-claw-green">Active Sessions ({{len .ActiveSessions}})</h3>
+        </div>
         <table class="w-full">
             <thead class="border-b border-border bg-void/50">
                 <tr class="text-xs text-gray-500 uppercase tracking-wider">
-                    <th class="text-left px-4 py-3">Type</th>
-                    <th class="text-left px-4 py-3">Session ID</th>
-                    <th class="text-left px-4 py-3">Model</th>
-                    <th class="text-left px-4 py-3">Status</th>
-                    <th class="text-right px-4 py-3">Messages</th>
-                    <th class="text-right px-4 py-3">Tokens</th>
-                    <th class="text-right px-4 py-3">Cost</th>
-                    <th class="text-left px-4 py-3">Last Active</th>
-                    <th class="text-left px-4 py-3"></th>
+                    <th class="text-left px-4 py-2">Type</th>
+                    <th class="text-left px-4 py-2">Session ID</th>
+                    <th class="text-left px-4 py-2">Model</th>
+                    <th class="text-right px-4 py-2">Messages</th>
+                    <th class="text-right px-4 py-2">Tokens</th>
+                    <th class="text-right px-4 py-2">Cost</th>
+                    <th class="text-left px-4 py-2">Last Active</th>
+                    <th class="text-left px-4 py-2"></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-border">
-                {{range .Sessions}}
+                {{range .ActiveSessions}}
+                <tr class="hover:bg-claw-green/5 transition-colors">
+                    <td class="px-4 py-3">
+                        {{if eq .TypeColor "cyan"}}
+                        <span class="px-2 py-1 text-xs font-bold rounded bg-claw-cyan/20 text-claw-cyan">{{.TypeBadge}}</span>
+                        {{else if eq .TypeColor "purple"}}
+                        <span class="px-2 py-1 text-xs font-bold rounded bg-claw-purple/20 text-claw-purple">{{.TypeBadge}}</span>
+                        {{else if eq .TypeColor "orange"}}
+                        <span class="px-2 py-1 text-xs font-bold rounded bg-claw-orange/20 text-claw-orange">{{.TypeBadge}}</span>
+                        {{end}}
+                    </td>
+                    <td class="px-4 py-3 font-mono text-sm text-gray-300">{{truncate .SessionID 12}}</td>
+                    <td class="px-4 py-3 text-xs text-gray-500">{{if .Model}}{{.Model}}{{else}}-{{end}}</td>
+                    <td class="px-4 py-3 text-sm text-gray-400 text-right">{{.MessageCount}}</td>
+                    <td class="px-4 py-3 text-sm text-gray-400 text-right font-mono">{{.TotalTokens}}</td>
+                    <td class="px-4 py-3 text-sm text-gray-400 text-right font-mono">{{formatCost .TotalCost}}</td>
+                    <td class="px-4 py-3 text-sm text-gray-500">{{.UpdatedTime.Format "15:04:05"}}</td>
+                    <td class="px-4 py-3"><a href="/session/{{.SessionID}}" class="text-claw-cyan hover:underline text-sm">View →</a></td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+    {{end}}
+
+    <!-- Idle Sessions (Accordion) -->
+    {{if .IdleSessions}}
+    <details class="bg-panel border border-border rounded overflow-hidden group">
+        <summary class="px-4 py-3 cursor-pointer hover:bg-void/30 transition-colors flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-gray-600"></span>
+                <h3 class="text-sm font-bold uppercase tracking-wider text-gray-400">Idle Sessions ({{len .IdleSessions}})</h3>
+            </div>
+            <span class="text-gray-600 group-open:rotate-180 transition-transform">▼</span>
+        </summary>
+        <table class="w-full">
+            <thead class="border-t border-b border-border bg-void/50">
+                <tr class="text-xs text-gray-500 uppercase tracking-wider">
+                    <th class="text-left px-4 py-2">Type</th>
+                    <th class="text-left px-4 py-2">Session ID</th>
+                    <th class="text-left px-4 py-2">Model</th>
+                    <th class="text-right px-4 py-2">Messages</th>
+                    <th class="text-right px-4 py-2">Tokens</th>
+                    <th class="text-right px-4 py-2">Cost</th>
+                    <th class="text-left px-4 py-2">Last Active</th>
+                    <th class="text-left px-4 py-2"></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+                {{range .IdleSessions}}
                 <tr class="hover:bg-void/30 transition-colors">
                     <td class="px-4 py-3">
                         {{if eq .TypeColor "cyan"}}
@@ -68,50 +121,24 @@
                         <span class="px-2 py-1 text-xs font-bold rounded bg-gray-500/20 text-gray-400">{{.TypeBadge}}</span>
                         {{end}}
                     </td>
-                    <td class="px-4 py-3 font-mono text-sm">
-                        <span class="text-gray-300">{{truncate .SessionID 12}}</span>
-                    </td>
-                    <td class="px-4 py-3 text-xs text-gray-500">
-                        {{if .Model}}{{.Model}}{{else}}-{{end}}
-                    </td>
-                    <td class="px-4 py-3">
-                        {{if .IsActive}}
-                        <span class="flex items-center gap-2">
-                            <span class="w-2 h-2 rounded-full bg-claw-green animate-pulse"></span>
-                            <span class="text-claw-green text-xs uppercase">Active</span>
-                        </span>
-                        {{else}}
-                        <span class="flex items-center gap-2">
-                            <span class="w-2 h-2 rounded-full bg-gray-600"></span>
-                            <span class="text-gray-500 text-xs uppercase">Idle</span>
-                        </span>
-                        {{end}}
-                    </td>
-                    <td class="px-4 py-3 text-sm text-gray-400 text-right">
-                        {{.MessageCount}}
-                    </td>
-                    <td class="px-4 py-3 text-sm text-gray-400 text-right font-mono">
-                        {{.TotalTokens}}
-                    </td>
-                    <td class="px-4 py-3 text-sm text-gray-400 text-right font-mono">
-                        {{formatCost .TotalCost}}
-                    </td>
-                    <td class="px-4 py-3 text-sm text-gray-500">
-                        {{.UpdatedTime.Format "Jan 2 15:04"}}
-                    </td>
-                    <td class="px-4 py-3">
-                        <a href="/session/{{.SessionID}}" class="text-claw-cyan hover:underline text-sm">View →</a>
-                    </td>
-                </tr>
-                {{else}}
-                <tr>
-                    <td colspan="9" class="px-4 py-8 text-center text-gray-500">
-                        No sessions found
-                    </td>
+                    <td class="px-4 py-3 font-mono text-sm text-gray-400">{{truncate .SessionID 12}}</td>
+                    <td class="px-4 py-3 text-xs text-gray-600">{{if .Model}}{{.Model}}{{else}}-{{end}}</td>
+                    <td class="px-4 py-3 text-sm text-gray-500 text-right">{{.MessageCount}}</td>
+                    <td class="px-4 py-3 text-sm text-gray-500 text-right font-mono">{{.TotalTokens}}</td>
+                    <td class="px-4 py-3 text-sm text-gray-500 text-right font-mono">{{formatCost .TotalCost}}</td>
+                    <td class="px-4 py-3 text-sm text-gray-600">{{.UpdatedTime.Format "Jan 2 15:04"}}</td>
+                    <td class="px-4 py-3"><a href="/session/{{.SessionID}}" class="text-claw-cyan hover:underline text-sm">View →</a></td>
                 </tr>
                 {{end}}
             </tbody>
         </table>
+    </details>
+    {{end}}
+
+    {{if and (not .ActiveSessions) (not .IdleSessions)}}
+    <div class="bg-panel border border-border rounded p-8 text-center text-gray-500">
+        No sessions found
     </div>
+    {{end}}
 </div>
 {{end}}
