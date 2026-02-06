@@ -1,4 +1,4 @@
-module github.com/Caryyon/prowl
+module github.com/Caryyon/openprowl
 
 go 1.22.0
 

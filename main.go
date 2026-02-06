@@ -92,7 +92,7 @@ func main() {
 
 	// Start server
 	addr := ":" + config.Port
-	log.Printf("🐾 Prowl starting on http://localhost%s", addr)
+	log.Printf("🐾 OpenProwl starting on http://localhost%s", addr)
 	log.Printf("   OpenClaw dir: %s", config.OpenClawDir)
 	log.Fatal(http.ListenAndServe(addr, r))
 }
