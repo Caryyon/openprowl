@@ -9,9 +9,6 @@
             <p class="text-sm text-gray-500 mt-1">Monitor your OpenClaw agents and sub-agents</p>
         </div>
         <button 
-            hx-get="/api/sessions" 
-            hx-trigger="click"
-            hx-swap="none"
             onclick="location.reload()"
             class="px-4 py-2 bg-panel border border-border rounded hover:border-claw-cyan transition-colors text-sm uppercase tracking-wider"
         >
@@ -20,32 +17,26 @@
     </div>
 
     <!-- Stats -->
-    <div class="grid grid-cols-4 gap-4">
-        {{$active := 0}}
-        {{$subs := 0}}
-        {{$crons := 0}}
-        {{$total := len .Sessions}}
-        {{range .Sessions}}
-            {{if .IsActive}}{{$active = 1}}{{end}}
-            {{if eq .Kind "subagent"}}{{$subs = 1}}{{end}}
-            {{if eq .Kind "cron"}}{{$crons = 1}}{{end}}
-        {{end}}
-        
+    <div class="grid grid-cols-5 gap-4">
         <div class="bg-panel border border-border p-4 rounded">
-            <div class="text-3xl font-bold text-claw-cyan">{{$total}}</div>
+            <div class="text-3xl font-bold text-claw-cyan">{{.TotalCount}}</div>
             <div class="text-xs text-gray-500 uppercase tracking-wider mt-1">Total Sessions</div>
         </div>
         <div class="bg-panel border border-claw-green/30 p-4 rounded">
-            <div class="text-3xl font-bold text-claw-green">{{$active}}</div>
+            <div class="text-3xl font-bold text-claw-green">{{.ActiveCount}}</div>
             <div class="text-xs text-gray-500 uppercase tracking-wider mt-1">Active</div>
         </div>
         <div class="bg-panel border border-claw-purple/30 p-4 rounded">
-            <div class="text-3xl font-bold text-claw-purple">{{$subs}}</div>
+            <div class="text-3xl font-bold text-claw-purple">{{.SubCount}}</div>
             <div class="text-xs text-gray-500 uppercase tracking-wider mt-1">Sub-agents</div>
         </div>
         <div class="bg-panel border border-claw-orange/30 p-4 rounded">
-            <div class="text-3xl font-bold text-claw-orange">{{$crons}}</div>
+            <div class="text-3xl font-bold text-claw-orange">{{.CronCount}}</div>
             <div class="text-xs text-gray-500 uppercase tracking-wider mt-1">Cron Jobs</div>
+        </div>
+        <div class="bg-panel border border-border p-4 rounded">
+            <div class="text-xl font-bold text-gray-300">{{formatCost .TotalCost}}</div>
+            <div class="text-xs text-gray-500 uppercase tracking-wider mt-1">Total Cost</div>
         </div>
     </div>
 
@@ -56,10 +47,13 @@
                 <tr class="text-xs text-gray-500 uppercase tracking-wider">
                     <th class="text-left px-4 py-3">Type</th>
                     <th class="text-left px-4 py-3">Session ID</th>
+                    <th class="text-left px-4 py-3">Model</th>
                     <th class="text-left px-4 py-3">Status</th>
-                    <th class="text-left px-4 py-3">Messages</th>
+                    <th class="text-right px-4 py-3">Messages</th>
+                    <th class="text-right px-4 py-3">Tokens</th>
+                    <th class="text-right px-4 py-3">Cost</th>
                     <th class="text-left px-4 py-3">Last Active</th>
-                    <th class="text-left px-4 py-3">Actions</th>
+                    <th class="text-left px-4 py-3"></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-border">
@@ -77,7 +71,10 @@
                         {{end}}
                     </td>
                     <td class="px-4 py-3 font-mono text-sm">
-                        <span class="text-gray-300">{{slice .SessionID 0 8}}...</span>
+                        <span class="text-gray-300">{{truncate .SessionID 12}}</span>
+                    </td>
+                    <td class="px-4 py-3 text-xs text-gray-500">
+                        {{if .Model}}{{.Model}}{{else}}-{{end}}
                     </td>
                     <td class="px-4 py-3">
                         {{if .IsActive}}
@@ -92,8 +89,14 @@
                         </span>
                         {{end}}
                     </td>
-                    <td class="px-4 py-3 text-sm text-gray-400">
+                    <td class="px-4 py-3 text-sm text-gray-400 text-right">
+                        {{.MessageCount}}
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-400 text-right font-mono">
                         {{.TotalTokens}}
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-400 text-right font-mono">
+                        {{formatCost .TotalCost}}
                     </td>
                     <td class="px-4 py-3 text-sm text-gray-500">
                         {{.UpdatedTime.Format "Jan 2 15:04"}}
@@ -104,7 +107,7 @@
                 </tr>
                 {{else}}
                 <tr>
-                    <td colspan="6" class="px-4 py-8 text-center text-gray-500">
+                    <td colspan="9" class="px-4 py-8 text-center text-gray-500">
                         No sessions found
                     </td>
                 </tr>

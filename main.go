@@ -21,39 +21,90 @@ import (
 //go:embed static templates
 var content embed.FS
 
-// Session represents an OpenClaw session
-type Session struct {
-	Key            string    `json:"key"`
-	Kind           string    `json:"kind"`
-	Channel        string    `json:"channel"`
-	Label          string    `json:"label,omitempty"`
-	DisplayName    string    `json:"displayName"`
-	UpdatedAt      int64     `json:"updatedAt"`
-	SessionID      string    `json:"sessionId"`
-	Model          string    `json:"model,omitempty"`
-	TotalTokens    int       `json:"totalTokens"`
-	TranscriptPath string    `json:"transcriptPath,omitempty"`
-	UpdatedTime    time.Time `json:"-"`
-	IsActive       bool      `json:"-"`
-	TypeBadge      string    `json:"-"`
-	TypeColor      string    `json:"-"`
+// TranscriptEntry represents a line in the JSONL transcript
+type TranscriptEntry struct {
+	Type      string          `json:"type"`
+	ID        string          `json:"id"`
+	ParentID  string          `json:"parentId"`
+	Timestamp string          `json:"timestamp"`
+	Message   *MessageContent `json:"message,omitempty"`
+	// Session metadata
+	Version int    `json:"version,omitempty"`
+	CWD     string `json:"cwd,omitempty"`
+	// Model changes
+	Provider string `json:"provider,omitempty"`
+	ModelID  string `json:"modelId,omitempty"`
 }
 
-// TranscriptMessage represents a message in a transcript
-type TranscriptMessage struct {
+// MessageContent is the actual message payload
+type MessageContent struct {
 	Role      string          `json:"role"`
 	Content   json.RawMessage `json:"content"`
 	Model     string          `json:"model,omitempty"`
 	Timestamp int64           `json:"timestamp,omitempty"`
-	Time      time.Time       `json:"-"`
-	Text      string          `json:"-"`
+	Usage     *UsageInfo      `json:"usage,omitempty"`
+	StopReason string         `json:"stopReason,omitempty"`
+	ErrorMessage string       `json:"errorMessage,omitempty"`
+}
+
+// UsageInfo contains token usage
+type UsageInfo struct {
+	Input      int     `json:"input"`
+	Output     int     `json:"output"`
+	CacheRead  int     `json:"cacheRead"`
+	CacheWrite int     `json:"cacheWrite"`
+	TotalTokens int    `json:"totalTokens"`
+	Cost       *CostInfo `json:"cost,omitempty"`
+}
+
+// CostInfo contains cost breakdown
+type CostInfo struct {
+	Total float64 `json:"total"`
+}
+
+// ContentBlock represents a content block in a message
+type ContentBlock struct {
+	Type      string `json:"type"`
+	Text      string `json:"text,omitempty"`
+	Name      string `json:"name,omitempty"`       // for toolCall
+	Thinking  string `json:"thinking,omitempty"`   // for thinking blocks
+	Arguments json.RawMessage `json:"arguments,omitempty"`
+}
+
+// Session represents an OpenClaw session for display
+type Session struct {
+	SessionID      string
+	Model          string
+	Provider       string
+	MessageCount   int
+	TotalTokens    int
+	TotalCost      float64
+	UpdatedTime    time.Time
+	IsActive       bool
+	TypeBadge      string
+	TypeColor      string
+	Kind           string
+	CWD            string
+}
+
+// DisplayMessage is a parsed message for display
+type DisplayMessage struct {
+	Role       string
+	Content    string
+	Time       time.Time
+	Model      string
+	Tokens     int
+	Cost       float64
+	IsError    bool
+	ErrorMsg   string
+	ToolCalls  []string
+	HasThinking bool
 }
 
 // Config holds app configuration
 type Config struct {
 	OpenClawDir string
 	Port        string
-	GatewayURL  string
 }
 
 var config Config
@@ -64,12 +115,23 @@ func main() {
 	config = Config{
 		OpenClawDir: getEnv("OPENCLAW_DIR", filepath.Join(os.Getenv("HOME"), ".openclaw")),
 		Port:        getEnv("PORT", "3600"),
-		GatewayURL:  getEnv("GATEWAY_URL", "http://localhost:4440"),
 	}
 
-	// Parse templates
+	// Parse templates with custom functions
+	funcMap := template.FuncMap{
+		"truncate": func(s string, n int) string {
+			if len(s) <= n {
+				return s
+			}
+			return s[:n] + "..."
+		},
+		"formatCost": func(c float64) string {
+			return fmt.Sprintf("$%.4f", c)
+		},
+	}
+
 	var err error
-	templates, err = template.ParseFS(content, "templates/*.html")
+	templates, err = template.New("").Funcs(funcMap).ParseFS(content, "templates/*.html")
 	if err != nil {
 		log.Fatal("Failed to parse templates:", err)
 	}
@@ -111,9 +173,36 @@ func handleIndex(w http.ResponseWriter, r *http.Request) {
 func handleSessions(w http.ResponseWriter, r *http.Request) {
 	sessions := loadSessions()
 	
+	// Calculate totals
+	var totalTokens int
+	var totalCost float64
+	var activeCount int
+	var subCount int
+	var cronCount int
+	
+	for _, s := range sessions {
+		totalTokens += s.TotalTokens
+		totalCost += s.TotalCost
+		if s.IsActive {
+			activeCount++
+		}
+		if s.Kind == "subagent" {
+			subCount++
+		}
+		if s.Kind == "cron" {
+			cronCount++
+		}
+	}
+	
 	data := map[string]interface{}{
-		"Sessions": sessions,
-		"Title":    "Sessions",
+		"Sessions":    sessions,
+		"Title":       "Sessions",
+		"TotalCount":  len(sessions),
+		"ActiveCount": activeCount,
+		"SubCount":    subCount,
+		"CronCount":   cronCount,
+		"TotalTokens": totalTokens,
+		"TotalCost":   totalCost,
 	}
 	
 	templates.ExecuteTemplate(w, "sessions.html", data)
@@ -122,13 +211,12 @@ func handleSessions(w http.ResponseWriter, r *http.Request) {
 func handleSessionDetail(w http.ResponseWriter, r *http.Request) {
 	sessionID := chi.URLParam(r, "id")
 	
-	transcript := loadTranscript(sessionID)
-	session := findSession(sessionID)
+	session, messages := loadSessionDetail(sessionID)
 	
 	data := map[string]interface{}{
-		"Session":    session,
-		"Transcript": transcript,
-		"Title":      "Session: " + sessionID[:8],
+		"Session":  session,
+		"Messages": messages,
+		"Title":    "Session: " + sessionID[:8],
 	}
 	
 	templates.ExecuteTemplate(w, "session.html", data)
@@ -142,15 +230,14 @@ func handleAPIListSessions(w http.ResponseWriter, r *http.Request) {
 
 func handleAPITranscript(w http.ResponseWriter, r *http.Request) {
 	sessionID := chi.URLParam(r, "id")
-	transcript := loadTranscript(sessionID)
+	_, messages := loadSessionDetail(sessionID)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(transcript)
+	json.NewEncoder(w).Encode(messages)
 }
 
 func loadSessions() []Session {
 	var sessions []Session
 	
-	// Read session files from OpenClaw directory
 	sessionsDir := filepath.Join(config.OpenClawDir, "agents", "main", "sessions")
 	
 	files, err := os.ReadDir(sessionsDir)
@@ -168,14 +255,15 @@ func loadSessions() []Session {
 		info, _ := f.Info()
 		
 		session := Session{
-			SessionID:      sessionID,
-			Key:            "agent:main:" + sessionID,
-			TranscriptPath: f.Name(),
-			UpdatedTime:    info.ModTime(),
-			IsActive:       time.Since(info.ModTime()) < 30*time.Minute,
+			SessionID:   sessionID,
+			UpdatedTime: info.ModTime(),
+			IsActive:    time.Since(info.ModTime()) < 30*time.Minute,
 		}
 		
-		// Determine type from filename or content
+		// Parse transcript for metadata
+		parseSessionMetadata(sessionID, &session)
+		
+		// Determine type
 		if strings.Contains(sessionID, "subagent") {
 			session.TypeBadge = "SUB"
 			session.TypeColor = "purple"
@@ -190,12 +278,6 @@ func loadSessions() []Session {
 			session.Kind = "main"
 		}
 		
-		// Get token count from last message
-		transcript := loadTranscript(sessionID)
-		if len(transcript) > 0 {
-			session.TotalTokens = len(transcript)
-		}
-		
 		sessions = append(sessions, session)
 	}
 	
@@ -207,15 +289,12 @@ func loadSessions() []Session {
 	return sessions
 }
 
-func loadTranscript(sessionID string) []TranscriptMessage {
-	var messages []TranscriptMessage
-	
+func parseSessionMetadata(sessionID string, session *Session) {
 	transcriptPath := filepath.Join(config.OpenClawDir, "agents", "main", "sessions", sessionID+".jsonl")
 	
 	data, err := os.ReadFile(transcriptPath)
 	if err != nil {
-		log.Printf("Failed to read transcript: %v", err)
-		return messages
+		return
 	}
 	
 	lines := strings.Split(string(data), "\n")
@@ -224,57 +303,150 @@ func loadTranscript(sessionID string) []TranscriptMessage {
 			continue
 		}
 		
-		var msg TranscriptMessage
-		if err := json.Unmarshal([]byte(line), &msg); err != nil {
+		var entry TranscriptEntry
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
 			continue
 		}
 		
-		// Extract text content
-		msg.Text = extractTextContent(msg.Content)
-		if msg.Timestamp > 0 {
-			msg.Time = time.UnixMilli(msg.Timestamp)
+		// Get session CWD
+		if entry.Type == "session" && entry.CWD != "" {
+			session.CWD = entry.CWD
 		}
 		
-		messages = append(messages, msg)
-	}
-	
-	return messages
-}
-
-func extractTextContent(content json.RawMessage) string {
-	// Try as string first
-	var str string
-	if json.Unmarshal(content, &str) == nil {
-		return str
-	}
-	
-	// Try as array of content blocks
-	var blocks []map[string]interface{}
-	if json.Unmarshal(content, &blocks) == nil {
-		var texts []string
-		for _, block := range blocks {
-			if block["type"] == "text" {
-				if text, ok := block["text"].(string); ok {
-					texts = append(texts, text)
-				}
-			} else if block["type"] == "toolCall" {
-				if name, ok := block["name"].(string); ok {
-					texts = append(texts, fmt.Sprintf("[Tool: %s]", name))
+		// Get model info
+		if entry.Type == "model_change" && entry.ModelID != "" {
+			session.Model = entry.ModelID
+			session.Provider = entry.Provider
+		}
+		
+		// Count messages and tokens
+		if entry.Type == "message" && entry.Message != nil {
+			session.MessageCount++
+			if entry.Message.Usage != nil {
+				session.TotalTokens += entry.Message.Usage.TotalTokens
+				if entry.Message.Usage.Cost != nil {
+					session.TotalCost += entry.Message.Usage.Cost.Total
 				}
 			}
 		}
-		return strings.Join(texts, "\n")
 	}
-	
-	return string(content)
 }
 
-func findSession(sessionID string) *Session {
-	sessions := loadSessions()
-	for _, s := range sessions {
-		if s.SessionID == sessionID {
-			return &s
+func loadSessionDetail(sessionID string) (*Session, []DisplayMessage) {
+	session := &Session{SessionID: sessionID}
+	var messages []DisplayMessage
+	
+	transcriptPath := filepath.Join(config.OpenClawDir, "agents", "main", "sessions", sessionID+".jsonl")
+	
+	data, err := os.ReadFile(transcriptPath)
+	if err != nil {
+		log.Printf("Failed to read transcript: %v", err)
+		return session, messages
+	}
+	
+	lines := strings.Split(string(data), "\n")
+	for _, line := range lines {
+		if line == "" {
+			continue
+		}
+		
+		var entry TranscriptEntry
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			continue
+		}
+		
+		// Update session metadata
+		if entry.Type == "session" && entry.CWD != "" {
+			session.CWD = entry.CWD
+		}
+		if entry.Type == "model_change" && entry.ModelID != "" {
+			session.Model = entry.ModelID
+			session.Provider = entry.Provider
+		}
+		
+		// Parse messages
+		if entry.Type == "message" && entry.Message != nil {
+			msg := DisplayMessage{
+				Role:  entry.Message.Role,
+				Model: entry.Message.Model,
+			}
+			
+			// Parse timestamp
+			if entry.Message.Timestamp > 0 {
+				msg.Time = time.UnixMilli(entry.Message.Timestamp)
+			} else if entry.Timestamp != "" {
+				msg.Time, _ = time.Parse(time.RFC3339, entry.Timestamp)
+			}
+			
+			// Parse usage
+			if entry.Message.Usage != nil {
+				msg.Tokens = entry.Message.Usage.TotalTokens
+				if entry.Message.Usage.Cost != nil {
+					msg.Cost = entry.Message.Usage.Cost.Total
+				}
+				session.TotalTokens += msg.Tokens
+				session.TotalCost += msg.Cost
+			}
+			
+			// Check for errors
+			if entry.Message.StopReason == "error" {
+				msg.IsError = true
+				msg.ErrorMsg = entry.Message.ErrorMessage
+			}
+			
+			// Parse content
+			msg.Content, msg.ToolCalls, msg.HasThinking = parseContent(entry.Message.Content)
+			
+			session.MessageCount++
+			messages = append(messages, msg)
 		}
 	}
-	return nil
+	
+	// Determine type
+	if strings.Contains(sessionID, "subagent") {
+		session.TypeBadge = "SUB"
+		session.TypeColor = "purple"
+		session.Kind = "subagent"
+	} else if strings.Contains(sessionID, "cron") {
+		session.TypeBadge = "CRON"
+		session.TypeColor = "orange"
+		session.Kind = "cron"
+	} else {
+		session.TypeBadge = "MAIN"
+		session.TypeColor = "cyan"
+		session.Kind = "main"
+	}
+	
+	return session, messages
+}
+
+func parseContent(raw json.RawMessage) (text string, toolCalls []string, hasThinking bool) {
+	if len(raw) == 0 {
+		return "", nil, false
+	}
+	
+	// Try as string first
+	var str string
+	if json.Unmarshal(raw, &str) == nil {
+		return str, nil, false
+	}
+	
+	// Try as array of content blocks
+	var blocks []ContentBlock
+	if json.Unmarshal(raw, &blocks) == nil {
+		var texts []string
+		for _, block := range blocks {
+			switch block.Type {
+			case "text":
+				texts = append(texts, block.Text)
+			case "toolCall":
+				toolCalls = append(toolCalls, block.Name)
+			case "thinking":
+				hasThinking = true
+			}
+		}
+		return strings.Join(texts, "\n"), toolCalls, hasThinking
+	}
+	
+	return string(raw), nil, false
 }

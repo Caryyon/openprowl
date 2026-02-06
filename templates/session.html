@@ -4,9 +4,7 @@
 <div class="space-y-6">
     <!-- Breadcrumb -->
     <div class="flex items-center gap-2 text-sm">
-        <a href="/sessions" class="text-gray-500 hover:text-claw-cyan">Sessions</a>
-        <span class="text-gray-600">/</span>
-        <span class="text-gray-300">{{.Title}}</span>
+        <a href="/sessions" class="text-gray-500 hover:text-claw-cyan">← Sessions</a>
     </div>
 
     <!-- Session Header -->
@@ -22,48 +20,85 @@
                     {{else if eq .TypeColor "orange"}}
                     <span class="px-2 py-1 text-xs font-bold rounded bg-claw-orange/20 text-claw-orange">{{.TypeBadge}}</span>
                     {{end}}
-                    
-                    {{if .IsActive}}
-                    <span class="flex items-center gap-2">
-                        <span class="w-2 h-2 rounded-full bg-claw-green animate-pulse"></span>
-                        <span class="text-claw-green text-xs uppercase">Active</span>
-                    </span>
+                    {{if .Model}}
+                    <span class="text-xs text-gray-500 font-mono">{{.Model}}</span>
                     {{end}}
                 </div>
-                <h2 class="text-xl font-mono text-gray-200">{{.SessionID}}</h2>
-                {{if .Label}}
-                <p class="text-sm text-gray-500 mt-1">Label: {{.Label}}</p>
+                <h2 class="text-lg font-mono text-gray-200">{{.SessionID}}</h2>
+                {{if .CWD}}
+                <p class="text-xs text-gray-600 mt-1 font-mono">{{.CWD}}</p>
                 {{end}}
             </div>
-            <div class="text-right text-sm text-gray-500">
-                <div>Last active: {{.UpdatedTime.Format "Jan 2, 2006 15:04:05"}}</div>
-                <div>Messages: {{.TotalTokens}}</div>
+            <div class="text-right text-sm space-y-1">
+                <div class="text-gray-500">{{.MessageCount}} messages</div>
+                <div class="text-gray-500 font-mono">{{.TotalTokens}} tokens</div>
+                <div class="text-claw-cyan font-mono">{{formatCost .TotalCost}}</div>
             </div>
         </div>
     </div>
     {{end}}
 
-    <!-- Transcript -->
+    <!-- Messages -->
     <div class="bg-panel border border-border rounded overflow-hidden">
-        <div class="border-b border-border px-4 py-3 bg-void/50">
+        <div class="border-b border-border px-4 py-3 bg-void/50 flex items-center justify-between">
             <h3 class="text-sm font-bold uppercase tracking-wider text-gray-400">Transcript</h3>
+            <span class="text-xs text-gray-600">{{len .Messages}} messages</span>
         </div>
-        <div class="divide-y divide-border max-h-[600px] overflow-y-auto">
-            {{range .Transcript}}
-            <div class="p-4 {{if eq .Role "user"}}bg-claw-cyan/5{{else if eq .Role "assistant"}}bg-claw-purple/5{{else}}bg-void/30{{end}}">
-                <div class="flex items-center gap-2 mb-2">
-                    {{if eq .Role "user"}}
-                    <span class="px-2 py-0.5 text-xs font-bold rounded bg-claw-cyan/20 text-claw-cyan uppercase">User</span>
-                    {{else if eq .Role "assistant"}}
-                    <span class="px-2 py-0.5 text-xs font-bold rounded bg-claw-purple/20 text-claw-purple uppercase">Assistant</span>
-                    {{else}}
-                    <span class="px-2 py-0.5 text-xs font-bold rounded bg-gray-500/20 text-gray-400 uppercase">{{.Role}}</span>
-                    {{end}}
-                    {{if not .Time.IsZero}}
-                    <span class="text-xs text-gray-600">{{.Time.Format "15:04:05"}}</span>
-                    {{end}}
+        <div class="divide-y divide-border max-h-[700px] overflow-y-auto">
+            {{range .Messages}}
+            <div class="p-4 {{if eq .Role "user"}}bg-claw-cyan/5{{else if .IsError}}bg-red-500/10{{else}}bg-void/30{{end}}">
+                <!-- Message Header -->
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2">
+                        {{if eq .Role "user"}}
+                        <span class="px-2 py-0.5 text-xs font-bold rounded bg-claw-cyan/20 text-claw-cyan uppercase">User</span>
+                        {{else if eq .Role "assistant"}}
+                        <span class="px-2 py-0.5 text-xs font-bold rounded bg-claw-purple/20 text-claw-purple uppercase">Assistant</span>
+                        {{else}}
+                        <span class="px-2 py-0.5 text-xs font-bold rounded bg-gray-500/20 text-gray-400 uppercase">{{.Role}}</span>
+                        {{end}}
+                        
+                        {{if .IsError}}
+                        <span class="px-2 py-0.5 text-xs font-bold rounded bg-red-500/20 text-red-400">ERROR</span>
+                        {{end}}
+                        
+                        {{if .HasThinking}}
+                        <span class="text-xs text-gray-600">💭</span>
+                        {{end}}
+                        
+                        {{range .ToolCalls}}
+                        <span class="px-2 py-0.5 text-xs rounded bg-gray-700 text-gray-300 font-mono">{{.}}</span>
+                        {{end}}
+                    </div>
+                    
+                    <div class="flex items-center gap-4 text-xs text-gray-600">
+                        {{if .Model}}
+                        <span class="font-mono">{{.Model}}</span>
+                        {{end}}
+                        {{if gt .Tokens 0}}
+                        <span class="font-mono">{{.Tokens}} tok</span>
+                        {{end}}
+                        {{if gt .Cost 0}}
+                        <span class="font-mono text-claw-cyan">{{formatCost .Cost}}</span>
+                        {{end}}
+                        {{if not .Time.IsZero}}
+                        <span>{{.Time.Format "15:04:05"}}</span>
+                        {{end}}
+                    </div>
                 </div>
-                <div class="text-sm text-gray-300 whitespace-pre-wrap font-mono leading-relaxed">{{.Text}}</div>
+                
+                <!-- Message Content -->
+                {{if .IsError}}
+                <div class="text-sm text-red-400 font-mono bg-red-500/5 p-3 rounded">
+                    {{.ErrorMsg}}
+                </div>
+                {{else if .Content}}
+                <div class="text-sm text-gray-300 whitespace-pre-wrap leading-relaxed">{{.Content}}</div>
+                {{else if .ToolCalls}}
+                <div class="text-xs text-gray-500 italic">Tool calls only</div>
+                {{else}}
+                <div class="text-xs text-gray-600 italic">Empty message</div>
+                {{end}}
             </div>
             {{else}}
             <div class="p-8 text-center text-gray-500">
