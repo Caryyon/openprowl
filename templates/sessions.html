@@ -49,6 +49,15 @@
                     <h2 class="text-xs font-bold uppercase tracking-widest text-claw-green">Active</h2>
                     <span class="text-xs text-claw-green/50 font-mono">{{len .ActiveSessions}}</span>
                 </div>
+                <!-- Column Headers -->
+                <div class="flex items-center px-4 py-1 border-b border-border/50 text-[10px] text-gray-600 uppercase tracking-wider">
+                    <div class="w-14 flex-none">Type</div>
+                    <div class="flex-1">Session</div>
+                    <div class="w-28 flex-none text-right">Model</div>
+                    <div class="w-12 flex-none text-right">Msgs</div>
+                    <div class="w-20 flex-none text-right">Today</div>
+                    <div class="w-20 flex-none text-right">Total</div>
+                </div>
                 {{if .ActiveSessions}}
                 <div class="divide-y divide-border/50 max-h-40 overflow-y-auto scrollbar-thin">
                     {{range .ActiveSessions}}
@@ -78,6 +87,14 @@
                     <span class="w-1.5 h-1.5 bg-gray-600"></span>
                     <h2 class="text-xs font-bold uppercase tracking-widest text-gray-500">Idle</h2>
                     <span class="text-xs text-gray-600 font-mono">{{len .IdleSessions}}</span>
+                </div>
+                <!-- Column Headers -->
+                <div class="flex-none flex items-center px-4 py-1 border-b border-border/50 text-[10px] text-gray-600 uppercase tracking-wider">
+                    <div class="w-14 flex-none">Type</div>
+                    <div class="flex-1">Session</div>
+                    <div class="w-12 flex-none text-right">Msgs</div>
+                    <div class="w-20 flex-none text-right">Cost</div>
+                    <div class="w-24 flex-none text-right">Last Active</div>
                 </div>
                 <div class="flex-1 overflow-y-auto scrollbar-thin">
                     {{if .IdleSessions}}
@@ -114,6 +131,12 @@
                     <h2 class="text-xs font-bold uppercase tracking-widest text-claw-purple">Sub-agents</h2>
                     <span class="text-xs text-claw-purple/50 font-mono">{{len .SubAgents}}</span>
                 </div>
+                <!-- Column Headers -->
+                <div class="flex-none flex items-center justify-between px-4 py-1 border-b border-border/50 text-[10px] text-gray-600 uppercase tracking-wider">
+                    <span>Label</span>
+                    <span>Msgs</span>
+                    <span>Cost</span>
+                </div>
                 <div class="flex-1 overflow-y-auto scrollbar-thin">
                     {{if .SubAgents}}
                     <div class="divide-y divide-border/30">
@@ -146,6 +169,12 @@
                     <span class="text-claw-orange text-xs">⏱</span>
                     <h2 class="text-xs font-bold uppercase tracking-widest text-claw-orange">Cron Jobs</h2>
                     <span class="text-xs text-claw-orange/50 font-mono">{{len .CronJobs}}</span>
+                </div>
+                <!-- Column Headers -->
+                <div class="flex-none flex items-center justify-between px-4 py-1 border-b border-border/50 text-[10px] text-gray-600 uppercase tracking-wider">
+                    <span>Job Name</span>
+                    <span>Msgs</span>
+                    <span>Cost</span>
                 </div>
                 <div class="flex-1 overflow-y-auto scrollbar-thin">
                     {{if .CronJobs}}
