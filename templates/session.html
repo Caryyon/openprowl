@@ -2,7 +2,7 @@
 <div class="h-full flex flex-col">
     <!-- Session Header -->
     {{with .Session}}
-    <div class="flex-none bg-panel border-b border-border px-4 py-2">
+    <div class="flex-none bg-panel border-b border-border px-4 py-3">
         <div class="flex items-center gap-4">
             <a href="/sessions" class="text-gray-500 hover:text-claw-cyan transition-colors text-xs uppercase tracking-wider">← Back</a>
             <div class="w-px h-4 bg-border"></div>
@@ -15,7 +15,10 @@
             <span class="px-1.5 py-0.5 text-[10px] font-bold bg-claw-orange/20 text-claw-orange">{{.TypeBadge}}</span>
             {{end}}
             
-            <span class="font-mono text-sm text-gray-300">{{.SessionID}}</span>
+            <div class="flex flex-col">
+                <span class="font-medium text-base text-white">{{if .Name}}{{.Name}}{{else}}{{truncate .SessionID 12}}{{end}}</span>
+                <span class="font-mono text-[10px] text-gray-600">{{.SessionID}}</span>
+            </div>
             
             {{if .Model}}
             <span class="text-[10px] text-gray-500 bg-surface px-2 py-0.5 border border-border">{{.Model}}</span>
