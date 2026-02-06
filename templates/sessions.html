@@ -1,144 +1,183 @@
-{{define "sessions_content"}}
-<div class="space-y-6">
-    <!-- Page Header -->
-    <div class="flex items-center justify-between">
-        <div>
-            <h2 class="text-2xl font-bold tracking-wider">SESSIONS</h2>
-            <p class="text-sm text-gray-500 mt-1">Monitor your OpenClaw agents and sub-agents</p>
-        </div>
-        <button 
-            onclick="location.reload()"
-            class="px-4 py-2 bg-panel border border-border rounded hover:border-claw-cyan transition-colors text-sm uppercase tracking-wider"
-        >
-            Refresh
-        </button>
-    </div>
-
-    <!-- Stats -->
-    <div class="grid grid-cols-5 gap-4">
-        <div class="bg-panel border border-border p-4 rounded">
-            <div class="text-3xl font-bold text-claw-cyan">{{.TotalCount}}</div>
-            <div class="text-xs text-gray-500 uppercase tracking-wider mt-1">Total Sessions</div>
-        </div>
-        <div class="bg-panel border border-claw-green/30 p-4 rounded">
-            <div class="text-3xl font-bold text-claw-green">{{.ActiveCount}}</div>
-            <div class="text-xs text-gray-500 uppercase tracking-wider mt-1">Active</div>
-        </div>
-        <div class="bg-panel border border-claw-purple/30 p-4 rounded">
-            <div class="text-3xl font-bold text-claw-purple">{{.SubCount}}</div>
-            <div class="text-xs text-gray-500 uppercase tracking-wider mt-1">Sub-agents</div>
-        </div>
-        <div class="bg-panel border border-claw-orange/30 p-4 rounded">
-            <div class="text-3xl font-bold text-claw-orange">{{.CronCount}}</div>
-            <div class="text-xs text-gray-500 uppercase tracking-wider mt-1">Cron Jobs</div>
-        </div>
-        <div class="bg-panel border border-border p-4 rounded">
-            <div class="text-xl font-bold text-gray-300">{{formatCost .TotalCost}}</div>
-            <div class="text-xs text-gray-500 uppercase tracking-wider mt-1">Total Cost</div>
-        </div>
-    </div>
-
-    <!-- Active Sessions -->
-    {{if .ActiveSessions}}
-    <div class="bg-panel border border-claw-green/30 rounded overflow-hidden">
-        <div class="border-b border-claw-green/30 bg-claw-green/5 px-4 py-3 flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-claw-green animate-pulse"></span>
-            <h3 class="text-sm font-bold uppercase tracking-wider text-claw-green">Active Sessions ({{len .ActiveSessions}})</h3>
-        </div>
-        <table class="w-full">
-            <thead class="border-b border-border bg-void/50">
-                <tr class="text-xs text-gray-500 uppercase tracking-wider">
-                    <th class="text-left px-4 py-2">Type</th>
-                    <th class="text-left px-4 py-2">Session ID</th>
-                    <th class="text-left px-4 py-2">Model</th>
-                    <th class="text-right px-4 py-2">Messages</th>
-                    <th class="text-right px-4 py-2">Tokens</th>
-                    <th class="text-right px-4 py-2">Cost</th>
-                    <th class="text-left px-4 py-2">Last Active</th>
-                    <th class="text-left px-4 py-2"></th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-border">
-                {{range .ActiveSessions}}
-                <tr class="hover:bg-claw-green/5 transition-colors">
-                    <td class="px-4 py-3">
-                        {{if eq .TypeColor "cyan"}}
-                        <span class="px-2 py-1 text-xs font-bold rounded bg-claw-cyan/20 text-claw-cyan">{{.TypeBadge}}</span>
-                        {{else if eq .TypeColor "purple"}}
-                        <span class="px-2 py-1 text-xs font-bold rounded bg-claw-purple/20 text-claw-purple">{{.TypeBadge}}</span>
-                        {{else if eq .TypeColor "orange"}}
-                        <span class="px-2 py-1 text-xs font-bold rounded bg-claw-orange/20 text-claw-orange">{{.TypeBadge}}</span>
-                        {{end}}
-                    </td>
-                    <td class="px-4 py-3 font-mono text-sm text-gray-300">{{truncate .SessionID 12}}</td>
-                    <td class="px-4 py-3 text-xs text-gray-500">{{if .Model}}{{.Model}}{{else}}-{{end}}</td>
-                    <td class="px-4 py-3 text-sm text-gray-400 text-right">{{.MessageCount}}</td>
-                    <td class="px-4 py-3 text-sm text-gray-400 text-right font-mono">{{.TotalTokens}}</td>
-                    <td class="px-4 py-3 text-sm text-gray-400 text-right font-mono">{{formatCost .TotalCost}}</td>
-                    <td class="px-4 py-3 text-sm text-gray-500">{{.UpdatedTime.Format "15:04:05"}}</td>
-                    <td class="px-4 py-3"><a href="/session/{{.SessionID}}" class="text-claw-cyan hover:underline text-sm">View →</a></td>
-                </tr>
-                {{end}}
-            </tbody>
-        </table>
-    </div>
-    {{end}}
-
-    <!-- Idle Sessions (Accordion) -->
-    {{if .IdleSessions}}
-    <details class="bg-panel border border-border rounded overflow-hidden group">
-        <summary class="px-4 py-3 cursor-pointer hover:bg-void/30 transition-colors flex items-center justify-between">
+{{define "dashboard_content"}}
+<div class="h-full flex flex-col">
+    <!-- Stats Bar -->
+    <div class="flex-none bg-panel border-b border-border px-4 py-3">
+        <div class="flex items-center gap-6">
             <div class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-gray-600"></span>
-                <h3 class="text-sm font-bold uppercase tracking-wider text-gray-400">Idle Sessions ({{len .IdleSessions}})</h3>
+                <span class="text-2xl font-bold text-claw-cyan">{{.TotalCount}}</span>
+                <span class="text-xs text-gray-500 uppercase">Sessions</span>
             </div>
-            <span class="text-gray-600 group-open:rotate-180 transition-transform">▼</span>
-        </summary>
-        <table class="w-full">
-            <thead class="border-t border-b border-border bg-void/50">
-                <tr class="text-xs text-gray-500 uppercase tracking-wider">
-                    <th class="text-left px-4 py-2">Type</th>
-                    <th class="text-left px-4 py-2">Session ID</th>
-                    <th class="text-left px-4 py-2">Model</th>
-                    <th class="text-right px-4 py-2">Messages</th>
-                    <th class="text-right px-4 py-2">Tokens</th>
-                    <th class="text-right px-4 py-2">Cost</th>
-                    <th class="text-left px-4 py-2">Last Active</th>
-                    <th class="text-left px-4 py-2"></th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-border">
-                {{range .IdleSessions}}
-                <tr class="hover:bg-void/30 transition-colors">
-                    <td class="px-4 py-3">
-                        {{if eq .TypeColor "cyan"}}
-                        <span class="px-2 py-1 text-xs font-bold rounded bg-claw-cyan/20 text-claw-cyan">{{.TypeBadge}}</span>
-                        {{else if eq .TypeColor "purple"}}
-                        <span class="px-2 py-1 text-xs font-bold rounded bg-claw-purple/20 text-claw-purple">{{.TypeBadge}}</span>
-                        {{else if eq .TypeColor "orange"}}
-                        <span class="px-2 py-1 text-xs font-bold rounded bg-claw-orange/20 text-claw-orange">{{.TypeBadge}}</span>
-                        {{else}}
-                        <span class="px-2 py-1 text-xs font-bold rounded bg-gray-500/20 text-gray-400">{{.TypeBadge}}</span>
-                        {{end}}
-                    </td>
-                    <td class="px-4 py-3 font-mono text-sm text-gray-400">{{truncate .SessionID 12}}</td>
-                    <td class="px-4 py-3 text-xs text-gray-600">{{if .Model}}{{.Model}}{{else}}-{{end}}</td>
-                    <td class="px-4 py-3 text-sm text-gray-500 text-right">{{.MessageCount}}</td>
-                    <td class="px-4 py-3 text-sm text-gray-500 text-right font-mono">{{.TotalTokens}}</td>
-                    <td class="px-4 py-3 text-sm text-gray-500 text-right font-mono">{{formatCost .TotalCost}}</td>
-                    <td class="px-4 py-3 text-sm text-gray-600">{{.UpdatedTime.Format "Jan 2 15:04"}}</td>
-                    <td class="px-4 py-3"><a href="/session/{{.SessionID}}" class="text-claw-cyan hover:underline text-sm">View →</a></td>
-                </tr>
-                {{end}}
-            </tbody>
-        </table>
-    </details>
-    {{end}}
-
-    {{if and (not .ActiveSessions) (not .IdleSessions)}}
-    <div class="bg-panel border border-border rounded p-8 text-center text-gray-500">
-        No sessions found
+            <div class="w-px h-6 bg-border"></div>
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-claw-green animate-pulse"></span>
+                <span class="text-lg font-bold text-claw-green">{{.ActiveCount}}</span>
+                <span class="text-xs text-gray-500 uppercase">Active</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-lg font-bold text-claw-purple">{{.SubCount}}</span>
+                <span class="text-xs text-gray-500 uppercase">Sub-agents</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-lg font-bold text-claw-orange">{{.CronCount}}</span>
+                <span class="text-xs text-gray-500 uppercase">Cron</span>
+            </div>
+            <div class="flex-1"></div>
+            <div class="flex items-center gap-2 text-right">
+                <span class="text-xs text-gray-500 uppercase">Total Cost</span>
+                <span class="text-lg font-mono font-bold text-gray-300">{{formatCost .TotalCost}}</span>
+            </div>
+        </div>
     </div>
-    {{end}}
+
+    <!-- Dashboard Grid -->
+    <div class="flex-1 overflow-hidden p-4">
+        <div class="h-full grid grid-cols-12 gap-4">
+            
+            <!-- Main Sessions (Left - 8 cols) -->
+            <div class="col-span-8 flex flex-col gap-4 overflow-hidden">
+                
+                <!-- Active Sessions -->
+                <div class="flex-none bg-panel border border-claw-green/30 rounded-lg overflow-hidden">
+                    <div class="bg-claw-green/10 border-b border-claw-green/30 px-4 py-2 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-claw-green animate-pulse"></span>
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-claw-green">Active Sessions</h2>
+                        <span class="text-xs text-claw-green/60">({{len .ActiveSessions}})</span>
+                    </div>
+                    {{if .ActiveSessions}}
+                    <div class="divide-y divide-border max-h-48 overflow-y-auto scrollbar-thin">
+                        {{range .ActiveSessions}}
+                        <a href="/session/{{.SessionID}}" class="flex items-center px-4 py-2 hover:bg-claw-green/5 transition-colors">
+                            <div class="flex-none w-16">
+                                {{if eq .TypeColor "cyan"}}
+                                <span class="px-2 py-0.5 text-xs font-bold rounded bg-claw-cyan/20 text-claw-cyan">{{.TypeBadge}}</span>
+                                {{else if eq .TypeColor "purple"}}
+                                <span class="px-2 py-0.5 text-xs font-bold rounded bg-claw-purple/20 text-claw-purple">{{.TypeBadge}}</span>
+                                {{else if eq .TypeColor "orange"}}
+                                <span class="px-2 py-0.5 text-xs font-bold rounded bg-claw-orange/20 text-claw-orange">{{.TypeBadge}}</span>
+                                {{end}}
+                            </div>
+                            <div class="flex-1 font-mono text-sm text-gray-300">{{truncate .SessionID 16}}</div>
+                            <div class="flex-none w-24 text-xs text-gray-500">{{if .Model}}{{.Model}}{{end}}</div>
+                            <div class="flex-none w-16 text-right text-sm text-gray-400">{{.MessageCount}} msg</div>
+                            <div class="flex-none w-20 text-right font-mono text-sm text-gray-400">{{formatCost .TotalCost}}</div>
+                            <div class="flex-none w-20 text-right text-xs text-gray-500">{{.UpdatedTime.Format "15:04:05"}}</div>
+                        </a>
+                        {{end}}
+                    </div>
+                    {{else}}
+                    <div class="px-4 py-6 text-center text-gray-600 text-sm">No active sessions</div>
+                    {{end}}
+                </div>
+
+                <!-- Idle Sessions -->
+                <div class="flex-1 bg-panel border border-border rounded-lg overflow-hidden flex flex-col min-h-0">
+                    <div class="flex-none bg-surface border-b border-border px-4 py-2 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-gray-600"></span>
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-gray-400">Idle Sessions</h2>
+                        <span class="text-xs text-gray-600">({{len .IdleSessions}})</span>
+                    </div>
+                    <div class="flex-1 overflow-y-auto scrollbar-thin">
+                        {{if .IdleSessions}}
+                        <div class="divide-y divide-border">
+                            {{range .IdleSessions}}
+                            <a href="/session/{{.SessionID}}" class="flex items-center px-4 py-2 hover:bg-surface transition-colors">
+                                <div class="flex-none w-16">
+                                    {{if eq .TypeColor "cyan"}}
+                                    <span class="px-2 py-0.5 text-xs font-bold rounded bg-claw-cyan/10 text-claw-cyan/60">{{.TypeBadge}}</span>
+                                    {{else if eq .TypeColor "purple"}}
+                                    <span class="px-2 py-0.5 text-xs font-bold rounded bg-claw-purple/10 text-claw-purple/60">{{.TypeBadge}}</span>
+                                    {{else if eq .TypeColor "orange"}}
+                                    <span class="px-2 py-0.5 text-xs font-bold rounded bg-claw-orange/10 text-claw-orange/60">{{.TypeBadge}}</span>
+                                    {{else}}
+                                    <span class="px-2 py-0.5 text-xs font-bold rounded bg-gray-700 text-gray-500">{{.TypeBadge}}</span>
+                                    {{end}}
+                                </div>
+                                <div class="flex-1 font-mono text-sm text-gray-500">{{truncate .SessionID 16}}</div>
+                                <div class="flex-none w-24 text-xs text-gray-600">{{if .Model}}{{.Model}}{{end}}</div>
+                                <div class="flex-none w-16 text-right text-sm text-gray-500">{{.MessageCount}} msg</div>
+                                <div class="flex-none w-20 text-right font-mono text-sm text-gray-500">{{formatCost .TotalCost}}</div>
+                                <div class="flex-none w-24 text-right text-xs text-gray-600">{{.UpdatedTime.Format "Jan 2 15:04"}}</div>
+                            </a>
+                            {{end}}
+                        </div>
+                        {{else}}
+                        <div class="px-4 py-6 text-center text-gray-600 text-sm">No idle sessions</div>
+                        {{end}}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sidebar (Right - 4 cols) -->
+            <div class="col-span-4 flex flex-col gap-4 overflow-hidden">
+                
+                <!-- Sub-agents -->
+                <div class="flex-1 bg-panel border border-claw-purple/30 rounded-lg overflow-hidden flex flex-col min-h-0">
+                    <div class="flex-none bg-claw-purple/10 border-b border-claw-purple/30 px-4 py-2 flex items-center gap-2">
+                        <span class="text-claw-purple">⚡</span>
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-claw-purple">Sub-agents</h2>
+                        <span class="text-xs text-claw-purple/60">({{len .SubAgents}})</span>
+                    </div>
+                    <div class="flex-1 overflow-y-auto scrollbar-thin">
+                        {{if .SubAgents}}
+                        <div class="divide-y divide-border">
+                            {{range .SubAgents}}
+                            <a href="/session/{{.SessionID}}" class="block px-4 py-3 hover:bg-claw-purple/5 transition-colors">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="font-mono text-sm text-gray-300">{{truncate .SessionID 12}}</span>
+                                    {{if .IsActive}}
+                                    <span class="w-2 h-2 rounded-full bg-claw-green animate-pulse"></span>
+                                    {{else}}
+                                    <span class="w-2 h-2 rounded-full bg-gray-600"></span>
+                                    {{end}}
+                                </div>
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="text-gray-500">{{.MessageCount}} msg</span>
+                                    <span class="font-mono text-gray-400">{{formatCost .TotalCost}}</span>
+                                </div>
+                            </a>
+                            {{end}}
+                        </div>
+                        {{else}}
+                        <div class="px-4 py-6 text-center text-gray-600 text-sm">No sub-agents</div>
+                        {{end}}
+                    </div>
+                </div>
+
+                <!-- Cron Jobs -->
+                <div class="flex-1 bg-panel border border-claw-orange/30 rounded-lg overflow-hidden flex flex-col min-h-0">
+                    <div class="flex-none bg-claw-orange/10 border-b border-claw-orange/30 px-4 py-2 flex items-center gap-2">
+                        <span class="text-claw-orange">⏱</span>
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-claw-orange">Cron Jobs</h2>
+                        <span class="text-xs text-claw-orange/60">({{len .CronJobs}})</span>
+                    </div>
+                    <div class="flex-1 overflow-y-auto scrollbar-thin">
+                        {{if .CronJobs}}
+                        <div class="divide-y divide-border">
+                            {{range .CronJobs}}
+                            <a href="/session/{{.SessionID}}" class="block px-4 py-3 hover:bg-claw-orange/5 transition-colors">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="font-mono text-sm text-gray-300">{{truncate .SessionID 12}}</span>
+                                    {{if .IsActive}}
+                                    <span class="w-2 h-2 rounded-full bg-claw-green animate-pulse"></span>
+                                    {{else}}
+                                    <span class="w-2 h-2 rounded-full bg-gray-600"></span>
+                                    {{end}}
+                                </div>
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="text-gray-500">{{.MessageCount}} msg</span>
+                                    <span class="font-mono text-gray-400">{{formatCost .TotalCost}}</span>
+                                </div>
+                            </a>
+                            {{end}}
+                        </div>
+                        {{else}}
+                        <div class="px-4 py-6 text-center text-gray-600 text-sm">No cron jobs</div>
+                        {{end}}
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
 </div>
 {{end}}

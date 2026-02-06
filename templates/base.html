@@ -13,14 +13,16 @@
             theme: {
                 extend: {
                     colors: {
-                        void: '#0d0d0d',
-                        panel: '#1a1a1a',
-                        border: '#2f2f2f',
+                        void: '#0a0a0a',
+                        panel: '#141414',
+                        surface: '#1a1a1a',
+                        border: '#262626',
                         claw: {
                             cyan: '#4ecdc4',
                             purple: '#a855f7',
                             orange: '#f97316',
-                            green: '#4d9f5d',
+                            green: '#22c55e',
+                            red: '#ef4444',
                         }
                     }
                 }
@@ -28,43 +30,39 @@
         }
     </script>
     <style>
-        body { background: #0d0d0d; }
-        .glow-cyan { box-shadow: 0 0 20px rgba(78, 205, 196, 0.2); }
-        .glow-purple { box-shadow: 0 0 20px rgba(168, 85, 247, 0.2); }
+        html, body { height: 100%; overflow: hidden; }
+        body { background: #0a0a0a; }
+        .scrollbar-thin::-webkit-scrollbar { width: 6px; }
+        .scrollbar-thin::-webkit-scrollbar-track { background: #141414; }
+        .scrollbar-thin::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #444; }
     </style>
 </head>
-<body class="bg-void text-gray-100 min-h-screen">
-    <!-- Header -->
-    <header class="border-b border-border bg-panel/80 backdrop-blur sticky top-0 z-50">
-        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <span class="text-2xl">🐾</span>
-                <h1 class="text-xl font-bold tracking-wider text-claw-cyan">OPENPROWL</h1>
-                <span class="text-xs text-gray-500 uppercase tracking-widest">OpenClaw Agent Monitor</span>
-            </div>
-            <nav class="flex items-center gap-4">
-                <a href="/sessions" class="text-sm text-gray-400 hover:text-claw-cyan transition-colors uppercase tracking-wider">Sessions</a>
-            </nav>
+<body class="bg-void text-gray-100 h-screen flex flex-col">
+    <!-- Top Bar -->
+    <header class="flex-none border-b border-border bg-panel px-4 py-2 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <span class="text-xl">🐾</span>
+            <h1 class="text-lg font-bold tracking-wider text-claw-cyan">OPENPROWL</h1>
+        </div>
+        <div class="flex items-center gap-4 text-sm">
+            <span class="text-gray-500">OpenClaw Agent Monitor</span>
+            <button onclick="location.reload()" class="px-3 py-1 bg-surface border border-border rounded hover:border-claw-cyan transition-colors text-xs uppercase tracking-wider">
+                Refresh
+            </button>
         </div>
     </header>
 
-    <!-- Main Content -->
-    <main class="max-w-7xl mx-auto px-4 py-6">
+    <!-- Main Dashboard -->
+    <main class="flex-1 overflow-hidden">
         {{if eq .Page "sessions"}}
-            {{template "sessions_content" .}}
+            {{template "dashboard_content" .}}
         {{else if eq .Page "session"}}
             {{template "session_content" .}}
         {{else}}
-            {{template "sessions_content" .}}
+            {{template "dashboard_content" .}}
         {{end}}
     </main>
-
-    <!-- Footer -->
-    <footer class="border-t border-border mt-12 py-6">
-        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-gray-600">
-            OpenProwl • OpenClaw Agent Dashboard
-        </div>
-    </footer>
 </body>
 </html>
 {{end}}

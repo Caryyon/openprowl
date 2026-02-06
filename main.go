@@ -173,27 +173,31 @@ func handleIndex(w http.ResponseWriter, r *http.Request) {
 func handleSessions(w http.ResponseWriter, r *http.Request) {
 	sessions := loadSessions()
 	
-	// Split into active and idle
+	// Split into categories
 	var activeSessions []Session
 	var idleSessions []Session
+	var subAgents []Session
+	var cronJobs []Session
 	var totalTokens int
 	var totalCost float64
-	var subCount int
-	var cronCount int
 	
 	for _, s := range sessions {
 		totalTokens += s.TotalTokens
 		totalCost += s.TotalCost
-		if s.IsActive {
-			activeSessions = append(activeSessions, s)
-		} else {
-			idleSessions = append(idleSessions, s)
-		}
-		if s.Kind == "subagent" {
-			subCount++
-		}
-		if s.Kind == "cron" {
-			cronCount++
+		
+		// Categorize by type
+		switch s.Kind {
+		case "subagent":
+			subAgents = append(subAgents, s)
+		case "cron":
+			cronJobs = append(cronJobs, s)
+		default:
+			// Main sessions split by active/idle
+			if s.IsActive {
+				activeSessions = append(activeSessions, s)
+			} else {
+				idleSessions = append(idleSessions, s)
+			}
 		}
 	}
 	
@@ -201,11 +205,13 @@ func handleSessions(w http.ResponseWriter, r *http.Request) {
 		"Sessions":       sessions,
 		"ActiveSessions": activeSessions,
 		"IdleSessions":   idleSessions,
-		"Title":          "Sessions",
+		"SubAgents":      subAgents,
+		"CronJobs":       cronJobs,
+		"Title":          "Dashboard",
 		"TotalCount":     len(sessions),
 		"ActiveCount":    len(activeSessions),
-		"SubCount":       subCount,
-		"CronCount":      cronCount,
+		"SubCount":       len(subAgents),
+		"CronCount":      len(cronJobs),
 		"TotalTokens":    totalTokens,
 		"TotalCost":      totalCost,
 		"Page":           "sessions",
