@@ -358,54 +358,99 @@ func parseSessionKind(key string) string {
 
 func loadSessions() []Session {
 	var sessions []Session
+	seen := make(map[string]bool)
 
-	// Load session metadata from sessions.json
+	// Load session metadata from sessions.json for labels/metadata
 	sessionsData := loadSessionsFromJSON()
-	if sessionsData == nil {
-		log.Println("Falling back to file scan")
-		return loadSessionsFromFiles()
+
+	// Build a map of sessionID -> metadata for quick lookup
+	sessionMeta := make(map[string]struct {
+		Key   string
+		Entry SessionEntry
+	})
+	if sessionsData != nil {
+		for key, entry := range sessionsData {
+			sessionMeta[entry.SessionID] = struct {
+				Key   string
+				Entry SessionEntry
+			}{key, entry}
+		}
 	}
 
-	// Convert to our format
-	for key, entry := range sessionsData {
-		kind := parseSessionKind(key)
+	// Scan all transcript files to get ALL sessions
+	sessionsDir := filepath.Join(config.OpenClawDir, "agents", "main", "sessions")
+	files, err := os.ReadDir(sessionsDir)
+	if err != nil {
+		log.Printf("Failed to read sessions dir: %v", err)
+		return sessions
+	}
+
+	for _, f := range files {
+		if !strings.HasSuffix(f.Name(), ".jsonl") {
+			continue
+		}
+
+		sessionID := strings.TrimSuffix(f.Name(), ".jsonl")
+		if seen[sessionID] {
+			continue
+		}
+		seen[sessionID] = true
+
+		info, _ := f.Info()
 
 		session := Session{
-			SessionID:   entry.SessionID,
-			Key:         key,
-			Name:        entry.Label,
-			Model:       entry.Model,
-			Channel:     entry.Channel,
-			TotalTokens: entry.TotalTokens,
-			UpdatedTime: time.UnixMilli(entry.UpdatedAt),
-			IsActive:    time.Since(time.UnixMilli(entry.UpdatedAt)) < 30*time.Minute,
-			Kind:        kind,
+			SessionID:   sessionID,
+			UpdatedTime: info.ModTime(),
+			IsActive:    time.Since(info.ModTime()) < 30*time.Minute,
+		}
+
+		// Check if we have metadata from sessions.json
+		if meta, ok := sessionMeta[sessionID]; ok {
+			session.Key = meta.Key
+			session.Name = meta.Entry.Label
+			session.Model = meta.Entry.Model
+			session.Channel = meta.Entry.Channel
+			session.TotalTokens = meta.Entry.TotalTokens
+			session.Kind = parseSessionKind(meta.Key)
+			// Use the metadata timestamp if available (more accurate)
+			if meta.Entry.UpdatedAt > 0 {
+				session.UpdatedTime = time.UnixMilli(meta.Entry.UpdatedAt)
+				session.IsActive = time.Since(session.UpdatedTime) < 30*time.Minute
+			}
+		} else {
+			// No metadata - detect kind from content
+			session.Kind = detectSessionKind(sessionID)
 		}
 
 		// Derive display name if no label
 		if session.Name == "" {
-			switch kind {
+			switch session.Kind {
 			case "main":
 				session.Name = "main"
 			case "cron":
-				// Extract short ID from key
-				parts := strings.Split(key, ":")
-				if len(parts) >= 4 {
-					cronID := parts[3]
-					if len(cronID) > 8 {
-						cronID = cronID[:8]
+				if session.Key != "" {
+					parts := strings.Split(session.Key, ":")
+					if len(parts) >= 4 {
+						cronID := parts[3]
+						if len(cronID) > 8 {
+							cronID = cronID[:8]
+						}
+						session.Name = "cron-" + cronID
+					} else {
+						session.Name = "cron"
 					}
-					session.Name = "cron-" + cronID
 				} else {
-					session.Name = "cron"
+					session.Name = "cron-" + sessionID[:8]
 				}
+			case "subagent":
+				session.Name = sessionID[:12]
 			default:
-				session.Name = entry.SessionID[:12]
+				session.Name = sessionID[:12]
 			}
 		}
 
 		// Set badge and color
-		switch kind {
+		switch session.Kind {
 		case "subagent":
 			session.TypeBadge = "SUB"
 			session.TypeColor = "purple"
@@ -417,8 +462,8 @@ func loadSessions() []Session {
 			session.TypeColor = "cyan"
 		}
 
-		// Parse transcript for cost data
-		parseSessionCost(entry.SessionID, &session)
+		// Parse transcript for cost/message data
+		parseSessionCost(sessionID, &session)
 
 		sessions = append(sessions, session)
 	}
